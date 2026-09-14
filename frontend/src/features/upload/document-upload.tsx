@@ -229,7 +229,11 @@ export function DocumentUpload() {
               <dd>{result.document.id}</dd>
             </div>
             <div>
-              <dt>Job</dt>
+              <dt>Job ID</dt>
+              <dd>{result.job.id}</dd>
+            </div>
+            <div>
+              <dt>Job status</dt>
               <dd>{deleted ? "cancelled" : result.job.status}</dd>
             </div>
             <div>

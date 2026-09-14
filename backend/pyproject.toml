@@ -1,6 +1,6 @@
 [project]
 name = "mask-vault-api"
-version = "0.4.0"
+version = "0.5.0"
 description = "Mask-Vault purpose-aware document privacy API"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -32,7 +32,11 @@ ocr = [
   "paddleocr>=3.4,<4.0",
   "paddlepaddle==3.2.0",
 ]
-
+pii = [
+  "presidio-analyzer==2.2.360",
+  "spacy>=3.8,<3.9",
+  "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+]
 [build-system]
 requires = ["hatchling>=1.27,<2.0"]
 build-backend = "hatchling.build"

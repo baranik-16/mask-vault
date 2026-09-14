@@ -21,12 +21,22 @@ from mask_vault.modules.document_intelligence.extraction.pdf_extractor import (
 from mask_vault.modules.document_intelligence.extraction.service import (
     DocumentPreprocessingService,
 )
+from mask_vault.modules.document_intelligence.pii.dependencies import (
+    get_presidio_detector,
+    get_structured_pattern_detector,
+)
+from mask_vault.modules.document_intelligence.pii.presidio_detector import (
+    PresidioStructuredDetector,
+)
+from mask_vault.modules.document_intelligence.pii.service import StructuredPiiDetectionService
+from mask_vault.modules.document_intelligence.pii.structured import StructuredPatternDetector
 from mask_vault.modules.ingestion.dependencies import get_document_storage, get_upload_validator
 from mask_vault.modules.ingestion.service import DocumentIngestionService
 from mask_vault.modules.ingestion.storage import DocumentStorage
 from mask_vault.modules.ingestion.types import DocumentType, SharingPurpose
 from mask_vault.modules.ingestion.validator import DocumentUploadValidator
 from mask_vault.schemas.analysis import DocumentAnalysisResponse
+from mask_vault.schemas.detections import DetectionRunResponse
 from mask_vault.schemas.documents import (
     DocumentCreateResponse,
     DocumentDeleteResponse,
@@ -129,3 +139,35 @@ async def get_document_analysis(
     )
     analysis = await service.get_analysis(document_id)
     return DocumentAnalysisResponse.model_validate(analysis)
+
+
+@router.get("/{document_id}/detections", response_model=DetectionRunResponse)
+async def get_document_detections(
+    document_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+    storage: Annotated[DocumentStorage, Depends(get_document_storage)],
+    pattern_detector: Annotated[
+        StructuredPatternDetector,
+        Depends(get_structured_pattern_detector),
+    ],
+) -> DetectionRunResponse:
+    """Return the latest non-sensitive entity metadata for a processed document."""
+
+    settings = get_settings()
+
+    presidio_detector: PresidioStructuredDetector | None = None
+
+    if settings.presidio_enabled:
+        presidio_detector = get_presidio_detector()
+
+    service = StructuredPiiDetectionService(
+        session=session,
+        storage=storage,
+        pattern_detector=pattern_detector,
+        presidio_detector=presidio_detector,
+        presidio_enabled=settings.presidio_enabled,
+    )
+
+    run = await service.get_latest_run(document_id)
+
+    return DetectionRunResponse.model_validate(run)

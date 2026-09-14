@@ -19,6 +19,7 @@ class ArtifactKind(StrEnum):
 
     EXTRACTION_MANIFEST = "extraction_manifest"
     PAGE_RENDER = "page_render"
+    DETECTION_MANIFEST = "detection_manifest"
 
 
 def _enum_values(enum_class: type[Enum]) -> list[str]:

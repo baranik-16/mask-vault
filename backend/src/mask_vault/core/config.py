@@ -49,6 +49,11 @@ class Settings(BaseSettings):
     ocr_version: str = "PP-OCRv5"
     ocr_device: Literal["cpu", "gpu"] = "cpu"
     ocr_min_confidence: float = Field(default=0.55, ge=0.0, le=1.0)
+    pii_detection_enabled: bool = True
+    presidio_enabled: bool = True
+    pii_language: str = "en"
+    pii_spacy_model: str = "en_core_web_sm"
+    pii_min_confidence: float = Field(default=0.55, ge=0.0, le=1.0)
 
     @property
     def is_production(self) -> bool:

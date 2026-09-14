@@ -10,6 +10,7 @@ from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from mask_vault.models.base import Base, TimestampMixin
+from mask_vault.models.detection import EntityDetectionRun
 from mask_vault.modules.ingestion.types import DocumentStatus, DocumentType, SharingPurpose
 
 if TYPE_CHECKING:
@@ -85,4 +86,8 @@ class Document(TimestampMixin, Base):
         back_populates="document",
         cascade="all, delete-orphan",
         uselist=False,
+    )
+    detection_runs: Mapped[list["EntityDetectionRun"]] = relationship(
+        back_populates="document",
+        cascade="all, delete-orphan",
     )
