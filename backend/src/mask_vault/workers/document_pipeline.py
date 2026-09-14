@@ -5,8 +5,12 @@ from __future__ import annotations
 from logging import getLogger
 from uuid import UUID
 
-from mask_vault.core.config import get_settings
-from mask_vault.infrastructure.database import SessionFactory
+from mask_vault.core.config import (
+    get_settings,
+)
+from mask_vault.infrastructure.database import (
+    SessionFactory,
+)
 from mask_vault.modules.document_intelligence.extraction.dependencies import (
     get_image_page_normalizer,
     get_pdf_coordinate_extractor,
@@ -14,10 +18,28 @@ from mask_vault.modules.document_intelligence.extraction.dependencies import (
 from mask_vault.modules.document_intelligence.extraction.service import (
     DocumentPreprocessingService,
 )
+from mask_vault.modules.document_intelligence.layout.dependencies import (
+    get_layout_entity_evidence_detector,
+    get_layout_model_runtime,
+    get_layout_relation_detector,
+    get_layout_representation_builder,
+    get_learned_layout_detector,
+)
+from mask_vault.modules.document_intelligence.layout.layoutlmv3 import (
+    LayoutLMv3Runtime,
+)
+from mask_vault.modules.document_intelligence.layout.learned_detector import (
+    LearnedLayoutEntityDetector,
+)
+from mask_vault.modules.document_intelligence.layout.page_images import (
+    DocumentPageImageProvider,
+)
 from mask_vault.modules.document_intelligence.ocr.dependencies import (
     get_ocr_engine,
 )
-from mask_vault.modules.document_intelligence.ocr.engine import OcrEngine
+from mask_vault.modules.document_intelligence.ocr.engine import (
+    OcrEngine,
+)
 from mask_vault.modules.document_intelligence.ocr.service import (
     OcrEnrichmentService,
 )
@@ -46,24 +68,21 @@ from mask_vault.modules.ingestion.dependencies import (
 logger = getLogger(__name__)
 
 
-async def process_document_job(job_id: UUID) -> None:
-    """Run extraction, OCR enrichment, and local entity detection.
-
-    The callable remains execution-backend agnostic. FastAPI currently
-    schedules it as an application background task; a durable worker can
-    invoke the same orchestration later without moving document-intelligence
-    logic into the HTTP layer.
-    """
+async def process_document_job(
+    job_id: UUID,
+) -> None:
+    """Run extraction, OCR enrichment, and local entity detection."""
 
     async with SessionFactory() as session:
         settings = get_settings()
+
         storage = get_document_storage()
 
         preprocessing = DocumentPreprocessingService(
             session=session,
             storage=storage,
-            pdf_extractor=get_pdf_coordinate_extractor(),
-            image_normalizer=get_image_page_normalizer(),
+            pdf_extractor=(get_pdf_coordinate_extractor()),
+            image_normalizer=(get_image_page_normalizer()),
         )
 
         try:
@@ -78,12 +97,12 @@ async def process_document_job(job_id: UUID) -> None:
                 session=session,
                 storage=storage,
                 engine=ocr_engine,
-                enabled=settings.ocr_enabled,
+                enabled=(settings.ocr_enabled),
             )
 
             await ocr.process_job(job_id)
 
-            if not settings.pii_detection_enabled:
+            if not (settings.pii_detection_enabled):
                 return
 
             presidio_detector: PresidioStructuredDetector | None = None
@@ -101,16 +120,65 @@ async def process_document_job(job_id: UUID) -> None:
             if settings.contextual_address_enabled:
                 contextual_address_detector = get_contextual_address_detector()
 
+            layout_builder = None
+            layout_relation_detector = None
+            layout_entity_detector = None
+
+            if settings.layout_relation_enabled or settings.layout_model_enabled:
+                layout_builder = get_layout_representation_builder()
+
+            if settings.layout_relation_enabled:
+                layout_relation_detector = get_layout_relation_detector()
+
+                layout_entity_detector = get_layout_entity_evidence_detector()
+
+            layout_model_runtime: LayoutLMv3Runtime | None = None
+
+            learned_layout_detector: LearnedLayoutEntityDetector | None = None
+
+            layout_page_image_provider: DocumentPageImageProvider | None = None
+
+            if settings.layout_model_enabled:
+                layout_page_image_provider = DocumentPageImageProvider(
+                    session=session,
+                    storage=storage,
+                    render_dpi=(settings.page_render_dpi),
+                )
+
+                try:
+                    layout_model_runtime = get_layout_model_runtime()
+
+                    learned_layout_detector = get_learned_layout_detector()
+
+                except Exception:
+                    # The detection service receives None and
+                    # records a controlled unavailable-runtime
+                    # failure instead of silently falling back.
+                    logger.exception(
+                        "layout_model_initialization_failed",
+                        extra={
+                            "job_id": str(job_id),
+                        },
+                    )
+
             detection = StructuredPiiDetectionService(
                 session=session,
                 storage=storage,
                 pattern_detector=(get_structured_pattern_detector()),
-                presidio_detector=presidio_detector,
+                presidio_detector=(presidio_detector),
                 presidio_enabled=(settings.presidio_enabled),
                 contextual_ner_detector=(contextual_ner_detector),
                 contextual_ner_enabled=(settings.contextual_ner_enabled),
                 contextual_address_detector=(contextual_address_detector),
                 contextual_address_enabled=(settings.contextual_address_enabled),
+                layout_builder=(layout_builder),
+                layout_relation_detector=(layout_relation_detector),
+                layout_entity_evidence_detector=(layout_entity_detector),
+                layout_relation_enabled=(settings.layout_relation_enabled),
+                layout_model_runtime=(layout_model_runtime),
+                learned_layout_detector=(learned_layout_detector),
+                layout_page_image_provider=(layout_page_image_provider),
+                layout_model_enabled=(settings.layout_model_enabled),
             )
 
             await detection.process_job(job_id)

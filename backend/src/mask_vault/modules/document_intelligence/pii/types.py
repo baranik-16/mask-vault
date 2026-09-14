@@ -1,15 +1,19 @@
-"""PII detection contracts used by the document-intelligence pipeline."""
+"""Shared entity-detection contracts."""
+
+from __future__ import annotations
 
 from enum import StrEnum
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from mask_vault.modules.document_intelligence.extraction.types import NormalizedBoundingBox
+from mask_vault.modules.document_intelligence.extraction.types import (
+    NormalizedBoundingBox,
+)
 
 
 class EntityType(StrEnum):
-    """Sensitive entity classes supported by document intelligence."""
+    """Sensitive and contextual entity categories understood by Mask-Vault."""
 
     EMAIL_ADDRESS = "email_address"
     PHONE_NUMBER = "phone_number"
@@ -31,27 +35,43 @@ class DetectorSource(StrEnum):
 
     STRUCTURED_PATTERN = "structured_pattern"
     PRESIDIO = "presidio"
+    LAYOUT_MODEL = "layout_model"
     CONTEXTUAL_NER = "contextual_ner"
     CONTEXTUAL_ADDRESS = "contextual_address"
+    LAYOUT_RELATION = "layout_relation"
 
 
 class DetectionCandidate(BaseModel):
-    """In-memory detection retaining plaintext only inside protected processing."""
+    """One coordinate-aware entity candidate produced by a detector."""
 
     entity_type: EntityType
     page_number: int = Field(ge=1)
+
     text: str
+
     start: int = Field(ge=0)
-    end: int = Field(gt=0)
+    end: int = Field(ge=0)
+
     bbox: NormalizedBoundingBox
-    confidence: float = Field(ge=0.0, le=1.0)
-    sources: list[DetectorSource] = Field(min_length=1)
+
+    confidence: float = Field(
+        ge=0.0,
+        le=1.0,
+    )
+
+    sources: list[DetectorSource] = Field(
+        min_length=1,
+    )
 
 
 class DetectionManifest(BaseModel):
-    """Encrypted entity manifest containing sensitive detection evidence."""
+    """Protected entity-detection output stored as an encrypted artifact."""
 
     schema_version: str = "1.0"
+
     document_id: UUID
     run_id: UUID
-    entities: list[DetectionCandidate]
+
+    entities: list[DetectionCandidate] = Field(
+        default_factory=list,
+    )

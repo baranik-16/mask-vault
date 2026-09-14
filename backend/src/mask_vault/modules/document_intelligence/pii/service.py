@@ -9,6 +9,7 @@ from logging import getLogger
 from time import perf_counter
 from uuid import UUID, uuid4
 
+from PIL import Image
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +20,24 @@ from mask_vault.models.detection import DetectedEntity, EntityDetectionRun
 from mask_vault.models.job import ProcessingJob
 from mask_vault.modules.document_intelligence.extraction.types import (
     ExtractionManifest,
+)
+from mask_vault.modules.document_intelligence.layout.builder import (
+    LayoutRepresentationBuilder,
+)
+from mask_vault.modules.document_intelligence.layout.entity_evidence import (
+    LayoutEntityEvidenceDetector,
+)
+from mask_vault.modules.document_intelligence.layout.layoutlmv3 import (
+    LayoutLMv3Runtime,
+)
+from mask_vault.modules.document_intelligence.layout.learned_detector import (
+    LearnedLayoutEntityDetector,
+)
+from mask_vault.modules.document_intelligence.layout.page_images import (
+    DocumentPageImageProvider,
+)
+from mask_vault.modules.document_intelligence.layout.relations import (
+    LabelValueRelationDetector,
 )
 from mask_vault.modules.document_intelligence.pii.contextual_address import (
     ContextualAddressDetector,
@@ -35,8 +54,13 @@ from mask_vault.modules.document_intelligence.pii.presidio_detector import (
 from mask_vault.modules.document_intelligence.pii.structured import (
     StructuredPatternDetector,
 )
-from mask_vault.modules.document_intelligence.pii.text_index import PageTextIndex
-from mask_vault.modules.document_intelligence.pii.types import DetectionManifest
+from mask_vault.modules.document_intelligence.pii.text_index import (
+    PageTextIndex,
+)
+from mask_vault.modules.document_intelligence.pii.types import (
+    DetectionCandidate,
+    DetectionManifest,
+)
 from mask_vault.modules.ingestion.storage import DocumentStorage
 from mask_vault.modules.ingestion.types import (
     DocumentStatus,
@@ -46,7 +70,7 @@ from mask_vault.modules.ingestion.types import (
 
 logger = getLogger(__name__)
 
-_DETECTOR_VERSION = "local-entity-detection-v2"
+_DETECTOR_VERSION = "local-entity-detection-v3"
 
 
 class StructuredPiiDetectionService:
@@ -64,18 +88,43 @@ class StructuredPiiDetectionService:
         contextual_ner_enabled: bool = False,
         contextual_address_detector: ContextualAddressDetector | None = None,
         contextual_address_enabled: bool = False,
+        layout_builder: LayoutRepresentationBuilder | None = None,
+        layout_relation_detector: LabelValueRelationDetector | None = None,
+        layout_entity_evidence_detector: LayoutEntityEvidenceDetector | None = None,
+        layout_relation_enabled: bool = False,
+        layout_model_runtime: LayoutLMv3Runtime | None = None,
+        learned_layout_detector: LearnedLayoutEntityDetector | None = None,
+        layout_page_image_provider: DocumentPageImageProvider | None = None,
+        layout_model_enabled: bool = False,
     ) -> None:
         self._session = session
         self._storage = storage
+
         self._pattern_detector = pattern_detector
+
         self._presidio_detector = presidio_detector
         self._presidio_enabled = presidio_enabled
+
         self._contextual_ner_detector = contextual_ner_detector
         self._contextual_ner_enabled = contextual_ner_enabled
+
         self._contextual_address_detector = contextual_address_detector
         self._contextual_address_enabled = contextual_address_enabled
 
-    async def process_job(self, job_id: UUID) -> EntityDetectionRun:
+        self._layout_builder = layout_builder
+        self._layout_relation_detector = layout_relation_detector
+        self._layout_entity_evidence_detector = layout_entity_evidence_detector
+        self._layout_relation_enabled = layout_relation_enabled
+
+        self._layout_model_runtime = layout_model_runtime
+        self._learned_layout_detector = learned_layout_detector
+        self._layout_page_image_provider = layout_page_image_provider
+        self._layout_model_enabled = layout_model_enabled
+
+    async def process_job(
+        self,
+        job_id: UUID,
+    ) -> EntityDetectionRun:
         """Run enabled local detectors over the protected extraction manifest."""
 
         started = perf_counter()
@@ -93,45 +142,10 @@ class StructuredPiiDetectionService:
         job.status = ProcessingJobStatus.RUNNING
         job.stage = ProcessingStage.DETECTION
         job.progress_percent = 55
+
         await self._session.commit()
 
-        if self._presidio_enabled and self._presidio_detector is None:
-            await self._mark_failed(
-                job_id,
-                "pii_runtime_unavailable",
-            )
-            raise AppError(
-                code="pii_runtime_unavailable",
-                message=(
-                    "Local PII detection runtime is required. "
-                    "Run scripts/install-pii.ps1 from the project root."
-                ),
-                status_code=503,
-            )
-
-        if self._contextual_ner_enabled and self._contextual_ner_detector is None:
-            await self._mark_failed(
-                job_id,
-                "contextual_ner_runtime_unavailable",
-            )
-            raise AppError(
-                code="contextual_ner_runtime_unavailable",
-                message=(
-                    "Local contextual NER is enabled but its runtime could not be initialized."
-                ),
-                status_code=503,
-            )
-
-        if self._contextual_address_enabled and self._contextual_address_detector is None:
-            await self._mark_failed(
-                job_id,
-                "contextual_address_runtime_unavailable",
-            )
-            raise AppError(
-                code="contextual_address_runtime_unavailable",
-                message=("Local contextual address detection is enabled but unavailable."),
-                status_code=503,
-            )
+        await self._validate_runtimes(job_id)
 
         manifest_artifact = await self._load_manifest_artifact(document.id)
 
@@ -141,8 +155,32 @@ class StructuredPiiDetectionService:
 
         protected_storage_key: str | None = None
 
+        page_images: dict[int, Image.Image] = {}
+
         try:
-            candidates = []
+            if self._layout_model_enabled:
+                image_provider = self._layout_page_image_provider
+
+                if image_provider is None:
+                    raise AppError(
+                        code="layout_model_runtime_unavailable",
+                        message=(
+                            "Local learned layout analysis is enabled "
+                            "but its page-image provider is unavailable."
+                        ),
+                        status_code=503,
+                    )
+
+                pages_requiring_images = {
+                    page.page_number for page in manifest.pages if page.text_spans
+                }
+
+                page_images = await image_provider.load_pages(
+                    document=document,
+                    page_numbers=pages_requiring_images,
+                )
+
+            candidates: list[DetectionCandidate] = []
 
             for page in manifest.pages:
                 index = PageTextIndex.from_page(page)
@@ -171,6 +209,87 @@ class StructuredPiiDetectionService:
                 ):
                     candidates.extend(self._contextual_address_detector.detect(index))
 
+                if not (self._layout_relation_enabled or self._layout_model_enabled):
+                    continue
+
+                layout_builder = self._layout_builder
+
+                if layout_builder is None:
+                    raise AppError(
+                        code="layout_runtime_unavailable",
+                        message=(
+                            "Local layout analysis is enabled "
+                            "but its representation builder is unavailable."
+                        ),
+                        status_code=503,
+                    )
+
+                layout_page = layout_builder.build_page(page)
+
+                if self._layout_relation_enabled:
+                    relation_detector = self._layout_relation_detector
+
+                    entity_evidence_detector = self._layout_entity_evidence_detector
+
+                    if relation_detector is None or entity_evidence_detector is None:
+                        raise AppError(
+                            code="layout_runtime_unavailable",
+                            message=(
+                                "Local deterministic layout analysis is enabled but unavailable."
+                            ),
+                            status_code=503,
+                        )
+
+                    layout_page = relation_detector.enrich_page(layout_page)
+
+                    candidates.extend(
+                        entity_evidence_detector.detect(
+                            page,
+                            layout_page,
+                        )
+                    )
+
+                if not (self._layout_model_enabled and layout_page.tokens):
+                    continue
+
+                layout_model_runtime = self._layout_model_runtime
+
+                learned_layout_detector = self._learned_layout_detector
+
+                if layout_model_runtime is None or learned_layout_detector is None:
+                    raise AppError(
+                        code="layout_model_runtime_unavailable",
+                        message=(
+                            "Local learned layout analysis is enabled "
+                            "but its validated runtime artifact "
+                            "is unavailable."
+                        ),
+                        status_code=503,
+                    )
+
+                image = page_images.get(page.page_number)
+
+                if image is None:
+                    raise AppError(
+                        code="layout_page_render_unavailable",
+                        message=("A local page image is required for learned layout analysis."),
+                        status_code=503,
+                    )
+
+                features = await asyncio.to_thread(
+                    layout_model_runtime.extract_token_features,
+                    image=image,
+                    page=layout_page,
+                )
+
+                candidates.extend(
+                    learned_layout_detector.detect(
+                        extraction_page=page,
+                        layout_page=layout_page,
+                        features=features,
+                    )
+                )
+
             entities = merge_detection_candidates(candidates)
 
             completed_at = utc_now()
@@ -193,7 +312,7 @@ class StructuredPiiDetectionService:
             run = EntityDetectionRun(
                 id=run_id,
                 document_id=document.id,
-                schema_version=protected_manifest.schema_version,
+                schema_version=(protected_manifest.schema_version),
                 detector_version=_DETECTOR_VERSION,
                 entity_count=len(entities),
                 processing_duration_ms=max(
@@ -208,7 +327,7 @@ class StructuredPiiDetectionService:
             self._session.add(
                 DocumentArtifact(
                     document_id=document.id,
-                    kind=ArtifactKind.DETECTION_MANIFEST,
+                    kind=(ArtifactKind.DETECTION_MANIFEST),
                     storage_key=protected_storage_key,
                     media_type="application/json",
                     byte_size=len(protected_bytes),
@@ -221,19 +340,21 @@ class StructuredPiiDetectionService:
                 self._session.add(
                     DetectedEntity(
                         run_id=run.id,
-                        page_number=entity.page_number,
-                        entity_type=entity.entity_type.value,
-                        confidence=entity.confidence,
-                        bbox_x0=entity.bbox.x0,
-                        bbox_y0=entity.bbox.y0,
-                        bbox_x1=entity.bbox.x1,
-                        bbox_y1=entity.bbox.y1,
+                        page_number=(entity.page_number),
+                        entity_type=(entity.entity_type.value),
+                        confidence=(entity.confidence),
+                        bbox_x0=(entity.bbox.x0),
+                        bbox_y0=(entity.bbox.y0),
+                        bbox_x1=(entity.bbox.x1),
+                        bbox_y1=(entity.bbox.y1),
                         detector_sources=[source.value for source in entity.sources],
                     )
                 )
 
             job.status = ProcessingJobStatus.QUEUED
+
             job.stage = ProcessingStage.DETECTION
+
             job.progress_percent = 65
             job.failure_code = None
 
@@ -250,10 +371,12 @@ class StructuredPiiDetectionService:
                     "document_id": str(document.id),
                     "job_id": str(job.id),
                     "entity_count": len(entities),
-                    "detector_version": _DETECTOR_VERSION,
+                    "detector_version": (_DETECTOR_VERSION),
                     "presidio_enabled": (self._presidio_enabled),
                     "contextual_ner_enabled": (self._contextual_ner_enabled),
                     "contextual_address_enabled": (self._contextual_address_enabled),
+                    "layout_relation_enabled": (self._layout_relation_enabled),
+                    "layout_model_enabled": (self._layout_model_enabled),
                 },
             )
 
@@ -265,6 +388,7 @@ class StructuredPiiDetectionService:
             if protected_storage_key is not None:
                 try:
                     await self._storage.delete(protected_storage_key)
+
                 except Exception:
                     logger.warning(
                         "detection_manifest_cleanup_failed",
@@ -273,14 +397,24 @@ class StructuredPiiDetectionService:
                         },
                     )
 
-            failure_code = exc.code if isinstance(exc, AppError) else "pii_detection_failed"
+            failure_code = (
+                exc.code
+                if isinstance(
+                    exc,
+                    AppError,
+                )
+                else "pii_detection_failed"
+            )
 
             await self._mark_failed(
                 job_id,
                 failure_code,
             )
 
-            if isinstance(exc, AppError):
+            if isinstance(
+                exc,
+                AppError,
+            ):
                 raise
 
             raise AppError(
@@ -288,6 +422,84 @@ class StructuredPiiDetectionService:
                 message=("The document could not complete local entity detection."),
                 status_code=500,
             ) from exc
+
+        finally:
+            if self._layout_page_image_provider is not None:
+                self._layout_page_image_provider.close_pages(page_images)
+
+    async def _validate_runtimes(
+        self,
+        job_id: UUID,
+    ) -> None:
+        """Validate all enabled local detector dependencies."""
+
+        if self._presidio_enabled and self._presidio_detector is None:
+            await self._runtime_unavailable(
+                job_id=job_id,
+                code="pii_runtime_unavailable",
+                message=("Local PII detection runtime is required."),
+            )
+
+        if self._contextual_ner_enabled and self._contextual_ner_detector is None:
+            await self._runtime_unavailable(
+                job_id=job_id,
+                code=("contextual_ner_runtime_unavailable"),
+                message=("Local contextual NER is enabled but unavailable."),
+            )
+
+        if self._contextual_address_enabled and self._contextual_address_detector is None:
+            await self._runtime_unavailable(
+                job_id=job_id,
+                code=("contextual_address_runtime_unavailable"),
+                message=("Local contextual address detection is enabled but unavailable."),
+            )
+
+        if self._layout_relation_enabled and (
+            self._layout_builder is None
+            or self._layout_relation_detector is None
+            or self._layout_entity_evidence_detector is None
+        ):
+            await self._runtime_unavailable(
+                job_id=job_id,
+                code="layout_runtime_unavailable",
+                message=("Local deterministic layout analysis is enabled but unavailable."),
+            )
+
+        if self._layout_model_enabled and (
+            self._layout_builder is None
+            or self._layout_model_runtime is None
+            or self._learned_layout_detector is None
+            or self._layout_page_image_provider is None
+        ):
+            await self._runtime_unavailable(
+                job_id=job_id,
+                code=("layout_model_runtime_unavailable"),
+                message=(
+                    "Local learned layout analysis is "
+                    "enabled but its validated runtime "
+                    "artifact is unavailable."
+                ),
+            )
+
+    async def _runtime_unavailable(
+        self,
+        *,
+        job_id: UUID,
+        code: str,
+        message: str,
+    ) -> None:
+        """Record a controlled runtime dependency failure."""
+
+        await self._mark_failed(
+            job_id,
+            code,
+        )
+
+        raise AppError(
+            code=code,
+            message=message,
+            status_code=503,
+        )
 
     async def get_latest_run(
         self,
@@ -377,10 +589,14 @@ class StructuredPiiDetectionService:
 
             if job.document.deleted_at is not None:
                 job.status = ProcessingJobStatus.CANCELLED
+
                 job.failure_code = "document_deleted"
+
             else:
                 job.status = ProcessingJobStatus.FAILED
+
                 job.failure_code = failure_code
+
                 job.document.status = DocumentStatus.FAILED
 
             job.completed_at = utc_now()

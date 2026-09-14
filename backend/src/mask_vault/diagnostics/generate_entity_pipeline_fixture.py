@@ -8,9 +8,7 @@ import pymupdf
 
 
 def main() -> None:
-    output = Path(
-        "../runtime/diagnostics/entity_pipeline_fixture.pdf"
-    )
+    output = Path("../runtime/diagnostics/entity_pipeline_fixture.pdf")
 
     output.parent.mkdir(
         parents=True,
@@ -29,10 +27,7 @@ def main() -> None:
         "Account holder: Priya Raman",
         "Employer: Acme Solutions Ltd",
         "Branch location: Birmingham",
-        (
-            "Residential address: "
-            "42 King Street, Birmingham B1 1AA"
-        ),
+        ("Residential address: 42 King Street, Birmingham B1 1AA"),
         "",
         "Account number: 4587 2196 0341",
         "Sort code: 20-91-76",
@@ -43,10 +38,7 @@ def main() -> None:
         "Payment reference: PAY-882013",
         "Statement date: 31 Aug 2026",
         "",
-        (
-            "Synthetic engineering document. "
-            "Contains no real customer information."
-        ),
+        ("Synthetic engineering document. Contains no real customer information."),
     ]
 
     y = 72.0
