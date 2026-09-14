@@ -3,6 +3,12 @@
 from functools import lru_cache
 
 from mask_vault.core.config import get_settings
+from mask_vault.modules.document_intelligence.pii.contextual_address import (
+    ContextualAddressDetector,
+)
+from mask_vault.modules.document_intelligence.pii.contextual_ner import (
+    ContextualNerDetector,
+)
 from mask_vault.modules.document_intelligence.pii.presidio_detector import (
     PresidioStructuredDetector,
 )
@@ -25,4 +31,27 @@ def get_presidio_detector() -> PresidioStructuredDetector:
         language=settings.pii_language,
         spacy_model=settings.pii_spacy_model,
         min_confidence=settings.pii_min_confidence,
+    )
+
+
+@lru_cache(maxsize=1)
+def get_contextual_ner_detector() -> ContextualNerDetector:
+    """Load the configured local contextual NER model once per process."""
+
+    settings = get_settings()
+
+    return ContextualNerDetector(
+        model_name=settings.contextual_ner_model,
+        evidence_score=settings.contextual_ner_evidence_score,
+    )
+
+
+@lru_cache(maxsize=1)
+def get_contextual_address_detector() -> ContextualAddressDetector:
+    """Return the configured local contextual address recognizer."""
+
+    settings = get_settings()
+
+    return ContextualAddressDetector(
+        evidence_score=settings.contextual_address_evidence_score,
     )

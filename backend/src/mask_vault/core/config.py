@@ -54,6 +54,19 @@ class Settings(BaseSettings):
     pii_language: str = "en"
     pii_spacy_model: str = "en_core_web_sm"
     pii_min_confidence: float = Field(default=0.55, ge=0.0, le=1.0)
+    contextual_ner_enabled: bool = True
+    contextual_ner_model: str = "en_core_web_sm"
+    contextual_ner_evidence_score: float = Field(
+        default=0.75,
+        ge=0.0,
+        le=1.0,
+    )
+    contextual_address_enabled: bool = True
+    contextual_address_evidence_score: float = Field(
+        default=0.85,
+        ge=0.0,
+        le=1.0,
+    )
 
     @property
     def is_production(self) -> bool:

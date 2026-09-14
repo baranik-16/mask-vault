@@ -9,7 +9,7 @@ from mask_vault.modules.document_intelligence.extraction.types import Normalized
 
 
 class EntityType(StrEnum):
-    """Sensitive entity classes enabled in the structured detection layer."""
+    """Sensitive entity classes supported by document intelligence."""
 
     EMAIL_ADDRESS = "email_address"
     PHONE_NUMBER = "phone_number"
@@ -20,12 +20,19 @@ class EntityType(StrEnum):
     PAYMENT_REFERENCE = "payment_reference"
     DATE_TIME = "date_time"
 
+    PERSON_NAME = "person_name"
+    ORGANIZATION = "organization"
+    LOCATION = "location"
+    ADDRESS = "address"
+
 
 class DetectorSource(StrEnum):
     """Detector implementations contributing evidence to an entity."""
 
     STRUCTURED_PATTERN = "structured_pattern"
     PRESIDIO = "presidio"
+    CONTEXTUAL_NER = "contextual_ner"
+    CONTEXTUAL_ADDRESS = "contextual_address"
 
 
 class DetectionCandidate(BaseModel):
