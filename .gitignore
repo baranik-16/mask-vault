@@ -1,0 +1,55 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+backend/.venv/
+
+# Node / Next.js
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+*.tsbuildinfo
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Runtime data: never commit uploaded or generated documents
+runtime/storage/*
+!runtime/storage/.gitkeep
+runtime/models/*
+!runtime/models/.gitkeep
+
+# Local research data and model artifacts
+research/datasets/*
+!research/datasets/.gitkeep
+*.pt
+*.pth
+*.onnx
+*.safetensors
+
+# Logs / coverage
+*.log
+coverage.xml
+htmlcov/
+.coverage
+
+# Build artifacts
+dist/
+build/
+
+runtime/diagnostics/*
+!runtime/diagnostics/.gitkeep
