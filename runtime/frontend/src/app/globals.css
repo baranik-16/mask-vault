@@ -1,0 +1,377 @@
+:root {
+  --background: #f5f7fb;
+  --surface: #ffffff;
+  --surface-strong: #101827;
+  --text: #172033;
+  --muted: #667085;
+  --border: #dfe5ee;
+  --accent: #3157d5;
+  --accent-soft: #e9efff;
+  --danger: #b42318;
+  --danger-soft: #fef3f2;
+  --success: #067647;
+  --radius: 22px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--background);
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  background:
+    radial-gradient(circle at top left, rgba(49, 87, 213, 0.10), transparent 34rem),
+    var(--background);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+}
+
+button,
+select,
+input {
+  font: inherit;
+}
+
+main {
+  width: min(1160px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 64px 0 80px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+  gap: 32px;
+  align-items: stretch;
+}
+
+.heroCopy,
+.capabilityCard,
+.statusCard,
+.uploadCard,
+.privacyPanel,
+.ingestionResult {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 18px 50px rgba(16, 24, 39, 0.07);
+}
+
+.heroCopy {
+  padding: clamp(34px, 6vw, 72px);
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 22px;
+  max-width: 760px;
+  font-size: clamp(2.7rem, 6vw, 5.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.055em;
+}
+
+h2 {
+  margin-bottom: 10px;
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  letter-spacing: -0.025em;
+}
+
+h3 {
+  margin-bottom: 8px;
+  font-size: 1.2rem;
+}
+
+.lede,
+.uploadIntro > p:last-child,
+.resultCopy {
+  margin-bottom: 0;
+  color: var(--muted);
+  font-size: 1.02rem;
+  line-height: 1.7;
+}
+
+.capabilityCard {
+  display: grid;
+  padding: 18px;
+  background: var(--surface-strong);
+  color: white;
+}
+
+.capability {
+  display: grid;
+  grid-template-columns: 42px 1fr;
+  gap: 12px;
+  align-items: center;
+  padding: 22px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.capability:last-child {
+  border-bottom: 0;
+}
+
+.capability span {
+  color: #9fb3ff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.capability p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.statusCard {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.65fr) 1.35fr;
+  gap: 30px;
+  margin-top: 32px;
+  padding: 30px;
+}
+
+.dependencyGrid,
+.privacyFacts,
+.resultGrid {
+  margin: 0;
+}
+
+.dependencyGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.dependencyGrid div,
+.privacyFacts div,
+.resultGrid div {
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: #fbfcfe;
+}
+
+.dependencyGrid dt,
+.privacyFacts dt,
+.resultGrid dt {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.dependencyGrid dd,
+.privacyFacts dd,
+.resultGrid dd {
+  margin: 0;
+  font-weight: 750;
+}
+
+.uploadSection {
+  margin-top: 56px;
+}
+
+.uploadIntro {
+  max-width: 780px;
+  margin-bottom: 20px;
+}
+
+.uploadGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
+  gap: 24px;
+}
+
+.uploadCard,
+.privacyPanel,
+.ingestionResult {
+  padding: 28px;
+}
+
+.dropZone {
+  display: grid;
+  min-height: 190px;
+  place-content: center;
+  gap: 8px;
+  padding: 28px;
+  border: 1.5px dashed #9da9bc;
+  border-radius: 18px;
+  background: #fafcff;
+  text-align: center;
+  cursor: pointer;
+  transition: 160ms ease;
+}
+
+.dropZone:hover,
+.dropZoneActive {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+.dropZoneTitle {
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.dropZoneMeta {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.fieldLabel {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.fieldLabel select {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+  color: var(--text);
+  font-weight: 650;
+}
+
+.primaryButton,
+.secondaryButton {
+  border: 0;
+  border-radius: 12px;
+  padding: 13px 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.primaryButton {
+  width: 100%;
+  margin-top: 18px;
+  background: var(--accent);
+  color: white;
+}
+
+.primaryButton:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.secondaryButton {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.formError {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.privacyPanel {
+  background: var(--surface-strong);
+  color: white;
+}
+
+.privacyPanel .eyebrow {
+  color: #9fb3ff;
+}
+
+.privacyPanel h3 {
+  margin-bottom: 20px;
+  font-size: 1.55rem;
+}
+
+.privacyFacts {
+  display: grid;
+  gap: 10px;
+}
+
+.privacyFacts div {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.privacyFacts dt {
+  color: #acb7c8;
+}
+
+.ingestionResult {
+  display: grid;
+  gap: 22px;
+  margin-top: 24px;
+}
+
+.resultGrid {
+  display: grid;
+  grid-template-columns: 1.4fr 0.6fr 0.45fr 1fr;
+  gap: 10px;
+}
+
+.resultGrid dd {
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+
+
+@media (max-width: 900px) {
+  .uploadGrid,
+  .resultGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 820px) {
+  main {
+    width: min(100% - 24px, 1160px);
+    padding-top: 24px;
+  }
+
+  .hero,
+  .statusCard,
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .dependencyGrid {
+    grid-template-columns: 1fr;
+  }
+}
