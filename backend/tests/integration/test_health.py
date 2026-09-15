@@ -1,4 +1,4 @@
-"""API health contract tests."""
+"""API health and OpenAPI contract tests."""
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -28,20 +28,37 @@ async def test_health_endpoint_returns_service_metadata() -> None:
     assert payload["version"] == __version__
 
 
-def test_openapi_exposes_detection_endpoints() -> None:
+def test_openapi_exposes_document_intelligence_endpoints() -> None:
     openapi = app.openapi()
+    paths = openapi["paths"]
 
     assert (
         "/api/v1/documents/{document_id}/detections"
-        in openapi["paths"]
+        in paths
     )
 
     assert (
         "/api/v1/documents/{document_id}/visual-detections"
-        in openapi["paths"]
+        in paths
     )
 
     assert (
         "/api/v1/documents/{document_id}/policy"
-        in openapi["paths"]
+        in paths
     )
+
+    review_path = (
+        "/api/v1/documents/{document_id}/review"
+    )
+
+    assert review_path in paths
+    assert "get" in paths[review_path]
+    assert "post" in paths[review_path]
+
+    preview_path = (
+        "/api/v1/documents/{document_id}"
+        "/pages/{page_number}/preview"
+    )
+
+    assert preview_path in paths
+    assert "get" in paths[preview_path]

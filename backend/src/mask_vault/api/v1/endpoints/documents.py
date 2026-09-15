@@ -1,13 +1,25 @@
 """Secure document-ingestion endpoints."""
 
+from io import BytesIO
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, UploadFile, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    File,
+    Form,
+    HTTPException,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mask_vault.core.config import get_settings
 from mask_vault.infrastructure.database import get_database_session
+from mask_vault.models.document import Document
 from mask_vault.modules.document_intelligence.extraction.dependencies import (
     get_image_page_normalizer,
     get_pdf_coordinate_extractor,
@@ -59,6 +71,12 @@ from mask_vault.modules.ingestion.types import DocumentType, SharingPurpose
 from mask_vault.modules.ingestion.validator import DocumentUploadValidator
 from mask_vault.modules.policy.evaluator import PurposePolicyEvaluator
 from mask_vault.modules.policy.service import PurposePolicyService
+from mask_vault.modules.review.service import (
+    HumanReviewConflictError,
+    HumanReviewService,
+    HumanReviewValidationError,
+)
+from mask_vault.modules.review.types import ReviewSubmission
 from mask_vault.schemas.analysis import DocumentAnalysisResponse
 from mask_vault.schemas.detections import (
     DetectionRunResponse,
@@ -71,6 +89,7 @@ from mask_vault.schemas.documents import (
 )
 from mask_vault.schemas.jobs import ProcessingJobResponse
 from mask_vault.schemas.policy import PolicyEvaluationRunResponse
+from mask_vault.schemas.review import HumanReviewRunResponse
 from mask_vault.workers.document_pipeline import process_document_job
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -82,12 +101,21 @@ router = APIRouter(prefix="/documents", tags=["documents"])
     status_code=status.HTTP_201_CREATED,
 )
 async def upload_document(
-    file: Annotated[UploadFile, File(description="PDF, JPEG, or PNG document")],
+    file: Annotated[
+        UploadFile,
+        File(description="PDF, JPEG, or PNG document"),
+    ],
     document_type: Annotated[DocumentType, Form()],
     sharing_purpose: Annotated[SharingPurpose, Form()],
     background_tasks: BackgroundTasks,
-    session: Annotated[AsyncSession, Depends(get_database_session)],
-    storage: Annotated[DocumentStorage, Depends(get_document_storage)],
+    session: Annotated[
+        AsyncSession,
+        Depends(get_database_session),
+    ],
+    storage: Annotated[
+        DocumentStorage,
+        Depends(get_document_storage),
+    ],
     validator: Annotated[
         DocumentUploadValidator,
         Depends(get_upload_validator),
@@ -114,8 +142,12 @@ async def upload_document(
     )
 
     return DocumentCreateResponse(
-        document=DocumentResponse.model_validate(document),
-        job=ProcessingJobResponse.model_validate(job),
+        document=DocumentResponse.model_validate(
+            document,
+        ),
+        job=ProcessingJobResponse.model_validate(
+            job,
+        ),
     )
 
 
@@ -125,8 +157,14 @@ async def upload_document(
 )
 async def get_document(
     document_id: UUID,
-    session: Annotated[AsyncSession, Depends(get_database_session)],
-    storage: Annotated[DocumentStorage, Depends(get_document_storage)],
+    session: Annotated[
+        AsyncSession,
+        Depends(get_database_session),
+    ],
+    storage: Annotated[
+        DocumentStorage,
+        Depends(get_document_storage),
+    ],
     validator: Annotated[
         DocumentUploadValidator,
         Depends(get_upload_validator),
@@ -142,11 +180,11 @@ async def get_document(
     )
 
     document = await service.get_document(
-        document_id
+        document_id,
     )
 
     return DocumentResponse.model_validate(
-        document
+        document,
     )
 
 
@@ -156,8 +194,14 @@ async def get_document(
 )
 async def delete_document(
     document_id: UUID,
-    session: Annotated[AsyncSession, Depends(get_database_session)],
-    storage: Annotated[DocumentStorage, Depends(get_document_storage)],
+    session: Annotated[
+        AsyncSession,
+        Depends(get_database_session),
+    ],
+    storage: Annotated[
+        DocumentStorage,
+        Depends(get_document_storage),
+    ],
     validator: Annotated[
         DocumentUploadValidator,
         Depends(get_upload_validator),
@@ -173,7 +217,7 @@ async def delete_document(
     )
 
     document = await service.delete_document(
-        document_id
+        document_id,
     )
 
     assert document.deleted_at is not None
@@ -191,8 +235,14 @@ async def delete_document(
 )
 async def get_document_analysis(
     document_id: UUID,
-    session: Annotated[AsyncSession, Depends(get_database_session)],
-    storage: Annotated[DocumentStorage, Depends(get_document_storage)],
+    session: Annotated[
+        AsyncSession,
+        Depends(get_database_session),
+    ],
+    storage: Annotated[
+        DocumentStorage,
+        Depends(get_document_storage),
+    ],
     pdf_extractor: Annotated[
         PdfCoordinateExtractor,
         Depends(get_pdf_coordinate_extractor),
@@ -202,7 +252,7 @@ async def get_document_analysis(
         Depends(get_image_page_normalizer),
     ],
 ) -> DocumentAnalysisResponse:
-    """Return non-sensitive extraction diagnostics for an already processed document."""
+    """Return non-sensitive extraction diagnostics for a processed document."""
 
     service = DocumentPreprocessingService(
         session=session,
@@ -212,11 +262,11 @@ async def get_document_analysis(
     )
 
     analysis = await service.get_analysis(
-        document_id
+        document_id,
     )
 
     return DocumentAnalysisResponse.model_validate(
-        analysis
+        analysis,
     )
 
 
@@ -226,14 +276,20 @@ async def get_document_analysis(
 )
 async def get_document_detections(
     document_id: UUID,
-    session: Annotated[AsyncSession, Depends(get_database_session)],
-    storage: Annotated[DocumentStorage, Depends(get_document_storage)],
+    session: Annotated[
+        AsyncSession,
+        Depends(get_database_session),
+    ],
+    storage: Annotated[
+        DocumentStorage,
+        Depends(get_document_storage),
+    ],
     pattern_detector: Annotated[
         StructuredPatternDetector,
         Depends(get_structured_pattern_detector),
     ],
 ) -> DetectionRunResponse:
-    """Return the latest non-sensitive entity metadata for a processed document."""
+    """Return latest non-sensitive entity metadata for a processed document."""
 
     settings = get_settings()
 
@@ -251,11 +307,11 @@ async def get_document_detections(
     )
 
     run = await service.get_latest_run(
-        document_id
+        document_id,
     )
 
     return DetectionRunResponse.model_validate(
-        run
+        run,
     )
 
 
@@ -265,8 +321,14 @@ async def get_document_detections(
 )
 async def get_document_visual_detections(
     document_id: UUID,
-    session: Annotated[AsyncSession, Depends(get_database_session)],
-    storage: Annotated[DocumentStorage, Depends(get_document_storage)],
+    session: Annotated[
+        AsyncSession,
+        Depends(get_database_session),
+    ],
+    storage: Annotated[
+        DocumentStorage,
+        Depends(get_document_storage),
+    ],
 ) -> VisualDetectionRunResponse:
     """Return the latest safe visual detection metadata for a document."""
 
@@ -288,11 +350,11 @@ async def get_document_visual_detections(
     )
 
     run = await service.get_latest_run(
-        document_id
+        document_id,
     )
 
     return VisualDetectionRunResponse.model_validate(
-        run
+        run,
     )
 
 
@@ -302,7 +364,10 @@ async def get_document_visual_detections(
 )
 async def get_document_policy(
     document_id: UUID,
-    session: Annotated[AsyncSession, Depends(get_database_session)],
+    session: Annotated[
+        AsyncSession,
+        Depends(get_database_session),
+    ],
 ) -> PolicyEvaluationRunResponse:
     """Return the latest purpose-aware privacy evaluation for a document."""
 
@@ -312,9 +377,176 @@ async def get_document_policy(
     )
 
     run = await service.get_latest_run(
-        document_id
+        document_id,
     )
 
     return PolicyEvaluationRunResponse.model_validate(
-        run
+        run,
+    )
+
+
+@router.get(
+    "/{document_id}/review",
+    response_model=HumanReviewRunResponse,
+)
+async def get_document_review(
+    document_id: UUID,
+    session: Annotated[
+        AsyncSession,
+        Depends(get_database_session),
+    ],
+) -> HumanReviewRunResponse:
+    """Return the latest completed human review for a document."""
+
+    service = HumanReviewService(
+        session=session,
+    )
+
+    review = await service.get_latest(
+        document_id,
+    )
+
+    if review is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=(
+                "No completed human review exists "
+                "for this document."
+            ),
+        )
+
+    return HumanReviewRunResponse.model_validate(
+        review,
+    )
+
+
+@router.post(
+    "/{document_id}/review",
+    response_model=HumanReviewRunResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def submit_document_review(
+    document_id: UUID,
+    submission: ReviewSubmission,
+    session: Annotated[
+        AsyncSession,
+        Depends(get_database_session),
+    ],
+) -> HumanReviewRunResponse:
+    """Persist explicit human review decisions."""
+
+    service = HumanReviewService(
+        session=session,
+    )
+
+    try:
+        review = await service.submit(
+            document_id=document_id,
+            submission=submission,
+        )
+    except HumanReviewConflictError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+    except HumanReviewValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+
+    return HumanReviewRunResponse.model_validate(
+        review,
+    )
+
+
+@router.get(
+    "/{document_id}/pages/{page_number}/preview",
+    response_class=Response,
+)
+async def get_document_page_preview(
+    document_id: UUID,
+    page_number: int,
+    session: Annotated[
+        AsyncSession,
+        Depends(get_database_session),
+    ],
+    storage: Annotated[
+        DocumentStorage,
+        Depends(get_document_storage),
+    ],
+) -> Response:
+    """Return one protected page render for explicit human review."""
+
+    document = await session.get(
+        Document,
+        document_id,
+    )
+
+    if document is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Document was not found.",
+        )
+
+    if (
+        page_number < 1
+        or page_number > document.page_count
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Requested page is outside the document page range.",
+        )
+
+    settings = get_settings()
+
+    provider = DocumentPageImageProvider(
+        session=session,
+        storage=storage,
+        render_dpi=settings.page_render_dpi,
+    )
+
+    pages = await provider.load_pages(
+        document=document,
+        page_numbers={page_number},
+    )
+
+    image = pages.get(
+        page_number,
+    )
+
+    if image is None:
+        provider.close_pages(
+            pages,
+        )
+
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Page preview is unavailable.",
+        )
+
+    try:
+        buffer = BytesIO()
+
+        image.save(
+            buffer,
+            format="PNG",
+        )
+
+        content = buffer.getvalue()
+    finally:
+        provider.close_pages(
+            pages,
+        )
+
+    return Response(
+        content=content,
+        media_type="image/png",
+        headers={
+            "Cache-Control": (
+                "no-store, no-cache, must-revalidate, "
+                "max-age=0"
+            ),
+            "Pragma": "no-cache",
+        },
     )
