@@ -20,7 +20,12 @@ async def test_health_endpoint_returns_service_metadata() -> None:
     assert payload["version"] == __version__
 
 
-def test_openapi_exposes_detection_endpoint() -> None:
+def test_openapi_exposes_detection_endpoints() -> None:
     openapi = app.openapi()
 
     assert "/api/v1/documents/{document_id}/detections" in openapi["paths"]
+    assert (
+        "/api/v1/documents/{document_id}/visual-detections"
+        in openapi["paths"]
+    )
+    

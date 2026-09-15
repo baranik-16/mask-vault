@@ -270,6 +270,37 @@ class VisualSensitiveContentDetectionService:
                 page_images
             )
 
+    async def get_latest_run(
+        self,
+        document_id: UUID,
+    ) -> VisualDetectionRun:
+        """Return the latest persisted visual detection run for a document."""
+
+        result = await self._session.execute(
+            select(VisualDetectionRun)
+            .where(
+                VisualDetectionRun.document_id == document_id
+            )
+            .order_by(
+                VisualDetectionRun.completed_at.desc()
+            )
+            .limit(1)
+        )
+
+        run = result.scalar_one_or_none()
+
+        if run is None:
+            raise ResourceNotFoundError(
+                "visual_detection_run"
+            )
+
+        await self._session.refresh(
+            run,
+            attribute_names=["regions"],
+        )
+
+        return run
+
     async def _load_job(
         self,
         job_id: UUID,
