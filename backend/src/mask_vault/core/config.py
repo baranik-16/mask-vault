@@ -35,7 +35,9 @@ class Settings(BaseSettings):
     api_v1_prefix: str = "/api/v1"
     log_level: str = "INFO"
 
-    cors_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
+    cors_origins: list[str] = Field(
+        default_factory=lambda: ["http://localhost:3000"]
+    )
 
     database_url: str = (
         "postgresql+asyncpg://mask_vault:mask_vault_local_only@localhost:5432/mask_vault"
@@ -112,6 +114,10 @@ class Settings(BaseSettings):
 
     pii_detection_enabled: bool = True
 
+    # Visual sensitive-content detection
+
+    visual_detection_enabled: bool = True
+
     presidio_enabled: bool = True
 
     pii_language: str = "en"
@@ -171,9 +177,13 @@ class Settings(BaseSettings):
 
     layout_model_device: Literal["cpu"] = "cpu"
 
-    layout_model_weights_path: Path = Path("../runtime/models/layout/layout_entity_head.pt")
+    layout_model_weights_path: Path = Path(
+        "../runtime/models/layout/layout_entity_head.pt"
+    )
 
-    layout_model_metadata_path: Path = Path("../runtime/models/layout/layout_entity_head.json")
+    layout_model_metadata_path: Path = Path(
+        "../runtime/models/layout/layout_entity_head.json"
+    )
 
     layout_model_person_name_threshold: float = Field(
         default=0.90,
@@ -216,7 +226,9 @@ class Settings(BaseSettings):
         """
 
         if not self.storage_encryption_key:
-            raise ValueError("MASK_VAULT_STORAGE_ENCRYPTION_KEY is not configured")
+            raise ValueError(
+                "MASK_VAULT_STORAGE_ENCRYPTION_KEY is not configured"
+            )
 
         try:
             decoded = b64decode(
@@ -228,10 +240,14 @@ class Settings(BaseSettings):
             Base64Error,
             ValueError,
         ) as exc:
-            raise ValueError("storage encryption key must be valid base64") from exc
+            raise ValueError(
+                "storage encryption key must be valid base64"
+            ) from exc
 
         if len(decoded) != 32:
-            raise ValueError("storage encryption key must decode to exactly 32 bytes")
+            raise ValueError(
+                "storage encryption key must decode to exactly 32 bytes"
+            )
 
         return decoded
 
