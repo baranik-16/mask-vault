@@ -74,6 +74,36 @@ class FakeQrDetector:
         ]
 
 
+class FakePhotoDetector:
+    """Return no photograph regions for the synthetic blank image."""
+
+    def detect(
+        self,
+        image: np.ndarray,
+        *,
+        page_number: int,
+    ) -> list[VisualDetectionCandidate]:
+        assert image.size > 0
+        assert page_number >= 1
+
+        return []
+
+
+class FakeSignatureDetector:
+    """Return no signature regions for the synthetic blank image."""
+
+    def detect(
+        self,
+        image: np.ndarray,
+        *,
+        page_number: int,
+    ) -> list[VisualDetectionCandidate]:
+        assert image.size > 0
+        assert page_number >= 1
+
+        return []
+
+
 def _image_upload() -> UploadFile:
     image = Image.new(
         "RGB",
@@ -165,6 +195,8 @@ async def test_visual_detection_persists_protected_regions(
             storage=storage,
             page_image_provider=page_image_provider,
             qr_detector=FakeQrDetector(),  # type: ignore[arg-type]
+            photo_detector=FakePhotoDetector(),  # type: ignore[arg-type]
+            signature_detector=FakeSignatureDetector(),  # type: ignore[arg-type]
         )
 
         run = await detection.process_job(

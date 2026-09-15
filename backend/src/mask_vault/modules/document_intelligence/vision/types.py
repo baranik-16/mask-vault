@@ -22,6 +22,8 @@ class VisualDetectorSource(StrEnum):
     """Detector implementations contributing visual evidence."""
 
     OPENCV_QR = "opencv_qr"
+    OPENCV_FACE = "opencv_face"
+    OPENCV_SIGNATURE = "opencv_signature"
     LOCAL_OBJECT_MODEL = "local_object_model"
 
 

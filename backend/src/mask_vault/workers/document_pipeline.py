@@ -55,11 +55,17 @@ from mask_vault.modules.document_intelligence.pii.presidio_detector import (
 from mask_vault.modules.document_intelligence.pii.service import (
     StructuredPiiDetectionService,
 )
+from mask_vault.modules.document_intelligence.vision.photo_detector import (
+    PhotographDetector,
+)
 from mask_vault.modules.document_intelligence.vision.qr_detector import (
     QrCodeDetector,
 )
 from mask_vault.modules.document_intelligence.vision.service import (
     VisualSensitiveContentDetectionService,
+)
+from mask_vault.modules.document_intelligence.vision.signature_detector import (
+    SignatureDetector,
 )
 from mask_vault.modules.ingestion.dependencies import get_document_storage
 
@@ -117,12 +123,17 @@ async def process_document_job(
                 layout_relation_detector = None
                 layout_entity_detector = None
 
-                if settings.layout_relation_enabled or settings.layout_model_enabled:
+                if (
+                    settings.layout_relation_enabled
+                    or settings.layout_model_enabled
+                ):
                     layout_builder = get_layout_representation_builder()
 
                 if settings.layout_relation_enabled:
                     layout_relation_detector = get_layout_relation_detector()
-                    layout_entity_detector = get_layout_entity_evidence_detector()
+                    layout_entity_detector = (
+                        get_layout_entity_evidence_detector()
+                    )
 
                 layout_model_runtime: LayoutLMv3Runtime | None = None
                 learned_layout_detector: LearnedLayoutEntityDetector | None = None
@@ -181,6 +192,8 @@ async def process_document_job(
                     storage=storage,
                     page_image_provider=visual_page_image_provider,
                     qr_detector=QrCodeDetector(),
+                    photo_detector=PhotographDetector(),
+                    signature_detector=SignatureDetector(),
                 )
 
                 await visual_detection.process_job(job_id)

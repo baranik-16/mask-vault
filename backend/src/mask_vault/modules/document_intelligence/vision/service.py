@@ -22,8 +22,14 @@ from mask_vault.models.vision import DetectedVisualRegion, VisualDetectionRun
 from mask_vault.modules.document_intelligence.layout.page_images import (
     DocumentPageImageProvider,
 )
+from mask_vault.modules.document_intelligence.vision.photo_detector import (
+    PhotographDetector,
+)
 from mask_vault.modules.document_intelligence.vision.qr_detector import (
     QrCodeDetector,
+)
+from mask_vault.modules.document_intelligence.vision.signature_detector import (
+    SignatureDetector,
 )
 from mask_vault.modules.document_intelligence.vision.types import (
     VisualDetectionCandidate,
@@ -38,7 +44,7 @@ from mask_vault.modules.ingestion.types import (
 
 logger = getLogger(__name__)
 
-_DETECTOR_VERSION = "local-visual-detection-v1"
+_DETECTOR_VERSION = "local-visual-detection-v3"
 
 
 class VisualSensitiveContentDetectionService:
@@ -51,11 +57,15 @@ class VisualSensitiveContentDetectionService:
         storage: DocumentStorage,
         page_image_provider: DocumentPageImageProvider,
         qr_detector: QrCodeDetector,
+        photo_detector: PhotographDetector,
+        signature_detector: SignatureDetector,
     ) -> None:
         self._session = session
         self._storage = storage
         self._page_image_provider = page_image_provider
         self._qr_detector = qr_detector
+        self._photo_detector = photo_detector
+        self._signature_detector = signature_detector
 
     async def process_job(
         self,
@@ -113,6 +123,20 @@ class VisualSensitiveContentDetectionService:
                 detections.extend(
                     self._qr_detector.detect(
                         grayscale,
+                        page_number=page_number,
+                    )
+                )
+
+                detections.extend(
+                    self._photo_detector.detect(
+                        rgb_array,
+                        page_number=page_number,
+                    )
+                )
+
+                detections.extend(
+                    self._signature_detector.detect(
+                        rgb_array,
                         page_number=page_number,
                     )
                 )
