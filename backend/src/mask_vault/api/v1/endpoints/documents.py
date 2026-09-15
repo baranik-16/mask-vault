@@ -57,6 +57,8 @@ from mask_vault.modules.ingestion.service import DocumentIngestionService
 from mask_vault.modules.ingestion.storage import DocumentStorage
 from mask_vault.modules.ingestion.types import DocumentType, SharingPurpose
 from mask_vault.modules.ingestion.validator import DocumentUploadValidator
+from mask_vault.modules.policy.evaluator import PurposePolicyEvaluator
+from mask_vault.modules.policy.service import PurposePolicyService
 from mask_vault.schemas.analysis import DocumentAnalysisResponse
 from mask_vault.schemas.detections import (
     DetectionRunResponse,
@@ -68,6 +70,7 @@ from mask_vault.schemas.documents import (
     DocumentResponse,
 )
 from mask_vault.schemas.jobs import ProcessingJobResponse
+from mask_vault.schemas.policy import PolicyEvaluationRunResponse
 from mask_vault.workers.document_pipeline import process_document_job
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -289,5 +292,29 @@ async def get_document_visual_detections(
     )
 
     return VisualDetectionRunResponse.model_validate(
+        run
+    )
+
+
+@router.get(
+    "/{document_id}/policy",
+    response_model=PolicyEvaluationRunResponse,
+)
+async def get_document_policy(
+    document_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_database_session)],
+) -> PolicyEvaluationRunResponse:
+    """Return the latest purpose-aware privacy evaluation for a document."""
+
+    service = PurposePolicyService(
+        session=session,
+        evaluator=PurposePolicyEvaluator(),
+    )
+
+    run = await service.get_latest_run(
+        document_id
+    )
+
+    return PolicyEvaluationRunResponse.model_validate(
         run
     )

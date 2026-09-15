@@ -68,6 +68,8 @@ from mask_vault.modules.document_intelligence.vision.signature_detector import (
     SignatureDetector,
 )
 from mask_vault.modules.ingestion.dependencies import get_document_storage
+from mask_vault.modules.policy.evaluator import PurposePolicyEvaluator
+from mask_vault.modules.policy.service import PurposePolicyService
 
 logger = getLogger(__name__)
 
@@ -75,7 +77,7 @@ logger = getLogger(__name__)
 async def process_document_job(
     job_id: UUID,
 ) -> None:
-    """Run local document extraction, enrichment, and detection."""
+    """Run document extraction, detection, and purpose-aware policy evaluation."""
 
     async with SessionFactory() as session:
         settings = get_settings()
@@ -197,6 +199,13 @@ async def process_document_job(
                 )
 
                 await visual_detection.process_job(job_id)
+
+            policy = PurposePolicyService(
+                session=session,
+                evaluator=PurposePolicyEvaluator(),
+            )
+
+            await policy.process_job(job_id)
 
         except Exception:
             logger.exception(
