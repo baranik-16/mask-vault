@@ -930,3 +930,195 @@ h3 {
     grid-template-columns: 1fr;
   }
 }
+
+/* Priority-first human review */
+
+.reviewPriorityHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-top: 2rem;
+  margin-bottom: 1rem;
+}
+
+.reviewPriorityHeader h3,
+.reviewRecommendationHeader h3,
+.reviewNoManualReview h3 {
+  margin: 0.25rem 0 0.35rem;
+}
+
+.reviewPriorityHeader p:last-child,
+.reviewRecommendationHeader p:last-child,
+.reviewNoManualReview p {
+  margin: 0;
+  color: var(--muted-foreground, #64748b);
+}
+
+.reviewPriorityActions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.reviewPriorityBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid #fed7aa;
+  border-radius: 999px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.reviewDecisionCardRequired {
+  border-color: #fed7aa;
+  box-shadow:
+    0 0 0 1px rgba(249, 115, 22, 0.03),
+    0 12px 32px rgba(15, 23, 42, 0.04);
+}
+
+.reviewDecisionCardRecommendation {
+  box-shadow: none;
+}
+
+.reviewRecommendationPanel {
+  margin-top: 2rem;
+  border: 1px solid #dbe3ef;
+  border-radius: 1.25rem;
+  background: #f8fafc;
+  overflow: hidden;
+}
+
+.reviewRecommendationHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+.reviewRecommendationToggle,
+.reviewOverrideButton,
+.reviewUseRecommendationButton {
+  border: 1px solid #cbd5e1;
+  border-radius: 0.75rem;
+  background: #ffffff;
+  color: #172033;
+  padding: 0.65rem 0.9rem;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    transform 160ms ease;
+}
+
+.reviewRecommendationToggle:hover,
+.reviewOverrideButton:hover,
+.reviewUseRecommendationButton:hover {
+  border-color: #94a3b8;
+  background: #f8fafc;
+}
+
+.reviewRecommendationToggle:active,
+.reviewOverrideButton:active,
+.reviewUseRecommendationButton:active {
+  transform: translateY(1px);
+}
+
+.reviewRecommendationList {
+  padding: 0 1.5rem 1.5rem;
+}
+
+.reviewAcceptedRecommendation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.9rem;
+  background: #f8fafc;
+}
+
+.reviewAcceptedRecommendation > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.reviewAcceptedRecommendation span {
+  color: #64748b;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.reviewAcceptedAction {
+  font-size: 0.95rem;
+}
+
+.reviewAcceptedAction-retain {
+  color: #047857;
+}
+
+.reviewAcceptedAction-redact {
+  color: #b42318;
+}
+
+.reviewOverrideNotice {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 0.8rem 1rem;
+  border-left: 3px solid #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 0.88rem;
+}
+
+.reviewUseRecommendationButton {
+  margin-top: 0.75rem;
+}
+
+.reviewNoManualReview {
+  padding: 1.5rem;
+  border: 1px solid #bbf7d0;
+  border-radius: 1rem;
+  background: #f0fdf4;
+}
+
+@media (max-width: 760px) {
+  .reviewPriorityHeader,
+  .reviewRecommendationHeader,
+  .reviewAcceptedRecommendation,
+  .reviewOverrideNotice {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .reviewPriorityActions {
+    justify-content: space-between;
+  }
+
+  .reviewRecommendationToggle,
+  .reviewOverrideButton {
+    width: 100%;
+  }
+
+  .reviewRecommendationList {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
