@@ -1,4 +1,4 @@
-/* eslint-disable @next/next/no-img-element */
+﻿/* eslint-disable @next/next/no-img-element */
 
 "use client";
 
@@ -6,17 +6,20 @@ import { useMemo, useState } from "react";
 
 import {
   getEntityDetections,
+  getOptionalHumanReview,
   getPagePreviewUrl,
   getPolicyEvaluation,
   getVisualDetections,
   submitHumanReview,
 } from "./api";
+
 import type {
   BoundingBox,
   EntityDetectionRun,
   FinalReviewAction,
   HumanReviewRun,
   PolicyAction,
+  PolicyDecision,
   PolicyEvaluation,
   VisualDetectionRun,
 } from "./types";
@@ -25,13 +28,18 @@ type ReviewWorkspaceProps = {
   documentId: string;
 };
 
-const actionLabels: Record<PolicyAction, string> = {
+const actionLabels: Record<
+  PolicyAction,
+  string
+> = {
   retain: "Retain",
   redact: "Redact",
   review: "Review",
 };
 
-function formatLabel(value: string): string {
+function formatLabel(
+  value: string,
+): string {
   return value
     .split("_")
     .map(
@@ -64,6 +72,23 @@ function initialSelections(
       selections[decision.id] =
         decision.action;
     }
+  }
+
+  return selections;
+}
+
+function completedSelections(
+  review: HumanReviewRun,
+): Record<string, FinalReviewAction> {
+  const selections: Record<
+    string,
+    FinalReviewAction
+  > = {};
+
+  for (const decision of review.decisions) {
+    selections[
+      decision.policy_decision_id
+    ] = decision.final_action;
   }
 
   return selections;
@@ -102,6 +127,18 @@ export function ReviewWorkspace({
   );
 
   const [
+    overrideMode,
+    setOverrideMode,
+  ] = useState<Record<string, boolean>>(
+    {},
+  );
+
+  const [
+    showRecommendations,
+    setShowRecommendations,
+  ] = useState(false);
+
+  const [
     selectedPage,
     setSelectedPage,
   ] = useState(1);
@@ -122,16 +159,54 @@ export function ReviewWorkspace({
   const [error, setError] =
     useState<string | null>(null);
 
-  const unresolvedCount = useMemo(() => {
-    if (!evaluation) {
-      return 0;
-    }
+  const reviewDecisions = useMemo(
+    () =>
+      evaluation?.decisions.filter(
+        (decision) =>
+          decision.action === "review",
+      ) ?? [],
+    [evaluation],
+  );
 
-    return evaluation.decisions.filter(
-      (decision) =>
-        !selections[decision.id],
-    ).length;
-  }, [evaluation, selections]);
+  const recommendedDecisions = useMemo(
+    () =>
+      evaluation?.decisions.filter(
+        (decision) =>
+          decision.action !== "review",
+      ) ?? [],
+    [evaluation],
+  );
+
+  const unresolvedCount = useMemo(
+    () =>
+      reviewDecisions.filter(
+        (decision) =>
+          !selections[decision.id],
+      ).length,
+    [reviewDecisions, selections],
+  );
+
+  const actualOverrideCount = useMemo(
+    () =>
+      completedReview?.decisions.filter(
+        (decision) =>
+          decision.proposed_action !==
+            "review" &&
+          decision.proposed_action !==
+            decision.final_action,
+      ).length ?? 0,
+    [completedReview],
+  );
+
+  const resolvedReviewCount = useMemo(
+    () =>
+      completedReview?.decisions.filter(
+        (decision) =>
+          decision.proposed_action ===
+          "review",
+      ).length ?? 0,
+    [completedReview],
+  );
 
   const reviewPages = useMemo(() => {
     if (!evaluation) {
@@ -220,6 +295,7 @@ export function ReviewWorkspace({
       const [
         entityResult,
         visualResult,
+        existingReview,
       ] = await Promise.all([
         result.entity_detection_run_id
           ? getEntityDetections(
@@ -232,25 +308,54 @@ export function ReviewWorkspace({
               documentId,
             )
           : Promise.resolve(null),
+
+        getOptionalHumanReview(
+          documentId,
+        ),
       ]);
 
       setEvaluation(result);
+
       setEntityDetections(
         entityResult,
       );
+
       setVisualDetections(
         visualResult,
       );
 
-      setSelections(
-        initialSelections(result),
+      setCompletedReview(
+        existingReview,
       );
 
-      setCompletedReview(null);
+      if (existingReview) {
+        setSelections(
+          completedSelections(
+            existingReview,
+          ),
+        );
+      } else {
+        setSelections(
+          initialSelections(result),
+        );
+      }
+
+      setOverrideMode({});
+      setShowRecommendations(false);
+
+      const firstReviewDecision =
+        result.decisions.find(
+          (decision) =>
+            decision.action ===
+            "review",
+        );
 
       setSelectedPage(
-        result.decisions[0]
-          ?.page_number ?? 1,
+        firstReviewDecision
+          ?.page_number ??
+          result.decisions[0]
+            ?.page_number ??
+          1,
       );
     } catch (requestError) {
       setEvaluation(null);
@@ -286,6 +391,44 @@ export function ReviewWorkspace({
     }));
   }
 
+  function startOverride(
+    decisionId: string,
+  ) {
+    if (completedReview) {
+      return;
+    }
+
+    setOverrideMode((current) => ({
+      ...current,
+      [decisionId]: true,
+    }));
+  }
+
+  function cancelOverride(
+  decision: PolicyDecision,
+) {
+  if (
+    completedReview ||
+    decision.action === "review"
+  ) {
+    return;
+  }
+
+  const recommendedAction: FinalReviewAction =
+    decision.action;
+
+  setSelections((current) => ({
+    ...current,
+    [decision.id]:
+      recommendedAction,
+  }));
+
+  setOverrideMode((current) => ({
+    ...current,
+    [decision.id]: false,
+  }));
+}
+
   async function confirmReview() {
     if (
       !evaluation ||
@@ -299,31 +442,53 @@ export function ReviewWorkspace({
     setError(null);
 
     try {
-      const review =
+      const decisions =
+        evaluation.decisions.map(
+          (decision) => {
+            const finalAction =
+              selections[
+                decision.id
+              ];
+
+            if (!finalAction) {
+              throw new Error(
+                `A final treatment is missing for region ${
+                  decisionNumbers.get(
+                    decision.id,
+                  ) ?? ""
+                }.`,
+              );
+            }
+
+            return {
+              policy_decision_id:
+                decision.id,
+              final_action:
+                finalAction,
+              note: null,
+            };
+          },
+        );
+
+      const submittedReview =
         await submitHumanReview(
           documentId,
           {
             policy_evaluation_run_id:
               evaluation.id,
-
-            decisions:
-              evaluation.decisions.map(
-                (decision) => ({
-                  policy_decision_id:
-                    decision.id,
-
-                  final_action:
-                    selections[
-                      decision.id
-                    ],
-
-                  note: null,
-                }),
-              ),
+            decisions,
           },
         );
 
-      setCompletedReview(review);
+      const persistedReview =
+        await getOptionalHumanReview(
+          documentId,
+        );
+
+      setCompletedReview(
+        persistedReview ??
+          submittedReview,
+      );
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -333,6 +498,265 @@ export function ReviewWorkspace({
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  function renderChoiceButtons(
+    decision: PolicyDecision,
+  ) {
+    const selected =
+      selections[
+        decision.id
+      ];
+
+    return (
+      <div className="reviewChoice">
+        <span>Final treatment</span>
+
+        <div className="reviewChoiceButtons">
+          <button
+            type="button"
+            className={`reviewChoiceButton ${
+              selected === "retain"
+                ? "reviewChoiceButtonActive"
+                : ""
+            }`}
+            onClick={() =>
+              chooseAction(
+                decision.id,
+                "retain",
+              )
+            }
+            disabled={
+              completedReview !== null
+            }
+          >
+            Retain
+          </button>
+
+          <button
+            type="button"
+            className={`reviewChoiceButton ${
+              selected === "redact"
+                ? "reviewChoiceButtonDanger"
+                : ""
+            }`}
+            onClick={() =>
+              chooseAction(
+                decision.id,
+                "redact",
+              )
+            }
+            disabled={
+              completedReview !== null
+            }
+          >
+            Redact
+          </button>
+        </div>
+
+        {!selected ? (
+          <p className="reviewRequired">
+            A final treatment is
+            required.
+          </p>
+        ) : null}
+      </div>
+    );
+  }
+
+  function renderDecisionCard(
+    decision: PolicyDecision,
+    mode:
+      | "required"
+      | "recommendation",
+  ) {
+    const number =
+      decisionNumbers.get(
+        decision.id,
+      );
+
+    const selected =
+      selections[
+        decision.id
+      ];
+
+    const isOverriding =
+      overrideMode[
+        decision.id
+      ] === true;
+
+    const finalAction =
+      selected ??
+      decision.action;
+
+    return (
+      <article
+        className={`reviewDecisionCard ${
+          mode === "required"
+            ? "reviewDecisionCardRequired"
+            : "reviewDecisionCardRecommendation"
+        }`}
+        key={decision.id}
+      >
+        <div className="reviewDecisionTop">
+          <div>
+            <span className="reviewDecisionKind">
+              Region{" "}
+              {String(
+                number ?? 0,
+              ).padStart(
+                2,
+                "0",
+              )}
+              {" · "}
+              {decision.subject_kind ===
+              "visual_region"
+                ? "Visual region"
+                : "Detected entity"}
+            </span>
+
+            <h3>
+              {formatLabel(
+                decision.subject_type,
+              )}
+            </h3>
+          </div>
+
+          <span
+            className={`reviewAction reviewAction-${decision.action}`}
+          >
+            {mode === "required"
+              ? "Needs decision"
+              : `Recommended: ${
+                  actionLabels[
+                    decision.action
+                  ]
+                }`}
+          </span>
+        </div>
+
+        <dl className="reviewDecisionMeta">
+          <div>
+            <dt>Page</dt>
+            <dd>
+              {decision.page_number}
+            </dd>
+          </div>
+
+          <div>
+            <dt>Confidence</dt>
+            <dd>
+              {formatConfidence(
+                decision.confidence,
+              )}
+            </dd>
+          </div>
+
+          <div>
+            <dt>Rule</dt>
+            <dd>
+              {decision.rule_id}
+            </dd>
+          </div>
+        </dl>
+
+        <div className="reviewRationale">
+          <span>
+            Why this decision?
+          </span>
+
+          <p>
+            {decision.rationale}
+          </p>
+        </div>
+
+        {mode === "required" ? (
+          renderChoiceButtons(
+            decision,
+          )
+        ) : isOverriding ? (
+          <>
+            <div className="reviewOverrideNotice">
+              <span>
+                Overriding system recommendation
+              </span>
+
+              <strong>
+                Original:{" "}
+                {
+                  actionLabels[
+                    decision.action
+                  ]
+                }
+              </strong>
+            </div>
+
+            {renderChoiceButtons(
+              decision,
+            )}
+
+            {!completedReview ? (
+              <button
+                className="reviewUseRecommendationButton"
+                type="button"
+                onClick={() =>
+                  cancelOverride(
+                    decision,
+                  )
+                }
+              >
+                Use system recommendation
+              </button>
+            ) : null}
+          </>
+        ) : (
+          <div className="reviewAcceptedRecommendation">
+            <div>
+              <span>
+                Final treatment
+              </span>
+
+              <strong
+                className={`reviewAcceptedAction reviewAcceptedAction-${finalAction}`}
+              >
+                {
+                  actionLabels[
+                    finalAction
+                  ]
+                }
+              </strong>
+            </div>
+
+            {!completedReview ? (
+              <button
+                className="reviewOverrideButton"
+                type="button"
+                onClick={() =>
+                  startOverride(
+                    decision.id,
+                  )
+                }
+              >
+                Override recommendation
+              </button>
+            ) : null}
+          </div>
+        )}
+
+        <button
+          className="reviewLocateButton"
+          type="button"
+          onClick={() =>
+            choosePage(
+              decision.page_number,
+            )
+          }
+        >
+          View on page{" "}
+          {decision.page_number}
+        </button>
+      </article>
+    );
   }
 
   if (!evaluation) {
@@ -353,10 +777,10 @@ export function ReviewWorkspace({
 
           <p>
             Once private processing has
-            completed, review every proposed
-            retain, redact, and manual-review
-            decision before any permanent
-            transformation takes place.
+            completed, inspect the
+            purpose-aware decisions before
+            any permanent transformation
+            takes place.
           </p>
         </div>
 
@@ -413,11 +837,10 @@ export function ReviewWorkspace({
         </h2>
 
         <p>
-          Inspect each detected region on
-          the protected page preview,
-          confirm or override the proposed
-          treatment, then explicitly submit
-          the review.
+          Resolve uncertain regions first.
+          System recommendations are accepted
+          automatically unless you choose to
+          override them.
         </p>
       </div>
 
@@ -433,14 +856,23 @@ export function ReviewWorkspace({
             </h3>
 
             <p>
-              {completedReview.decision_count}{" "}
-              decisions were confirmed, with{" "}
-              {completedReview.override_count}{" "}
-              policy override
-              {completedReview.override_count ===
-              1
-                ? ""
-                : "s"}
+              {
+                completedReview.decision_count
+              }{" "}
+              decisions were confirmed.{" "}
+              {resolvedReviewCount} uncertain{" "}
+              {resolvedReviewCount === 1
+                ? "decision was"
+                : "decisions were"}{" "}
+              resolved
+              {actualOverrideCount > 0
+                ? `, and ${actualOverrideCount} system ${
+                    actualOverrideCount ===
+                    1
+                      ? "recommendation was"
+                      : "recommendations were"
+                  } overridden`
+                : ""}
               . The document is now queued
               for redaction.
             </p>
@@ -549,10 +981,10 @@ export function ReviewWorkspace({
               </h3>
 
               <p>
-                The decision metadata is
-                still available below, but
-                the protected page image
-                could not be loaded.
+                Decision metadata remains
+                available below, but the
+                protected page image could
+                not be loaded.
               </p>
             </div>
           ) : (
@@ -600,9 +1032,7 @@ export function ReviewWorkspace({
 
                     return (
                       <div
-                        key={
-                          decision.id
-                        }
+                        key={decision.id}
                         className={`reviewOverlay reviewOverlay-${finalAction}`}
                         style={{
                           left: `${
@@ -626,7 +1056,11 @@ export function ReviewWorkspace({
                         }}
                         title={`${formatLabel(
                           decision.subject_type,
-                        )} — ${actionLabels[decision.action]}`}
+                        )} — ${
+                          actionLabels[
+                            decision.action
+                          ]
+                        }`}
                       >
                         <span>
                           {number}
@@ -657,210 +1091,128 @@ export function ReviewWorkspace({
         </div>
       ) : null}
 
-      <div className="reviewDecisionHeader">
+      <div className="reviewPriorityHeader">
         <div>
-          <h3>Detected regions</h3>
-
-          <p>
-            Region numbers correspond to
-            the boxes shown in the protected
-            page preview.
+          <p className="eyebrow">
+            Priority review
           </p>
-        </div>
 
-        {!completedReview ? (
-          <button
-            className="reviewRefreshButton"
-            type="button"
-            onClick={loadReview}
-            disabled={
-              isLoading ||
-              isSubmitting
-            }
-          >
-            {isLoading
-              ? "Refreshing..."
-              : "Refresh"}
-          </button>
-        ) : null}
-      </div>
-
-      <div className="reviewDecisionList">
-        {evaluation.decisions.map(
-          (decision, index) => {
-            const selected =
-              selections[
-                decision.id
-              ];
-
-            return (
-              <article
-                className="reviewDecisionCard"
-                key={decision.id}
-              >
-                <div className="reviewDecisionTop">
-                  <div>
-                    <span className="reviewDecisionKind">
-                      Region{" "}
-                      {String(
-                        index + 1,
-                      ).padStart(
-                        2,
-                        "0",
-                      )}
-                      {" · "}
-                      {decision.subject_kind ===
-                      "visual_region"
-                        ? "Visual region"
-                        : "Detected entity"}
-                    </span>
-
-                    <h3>
-                      {formatLabel(
-                        decision.subject_type,
-                      )}
-                    </h3>
-                  </div>
-
-                  <span
-                    className={`reviewAction reviewAction-${decision.action}`}
-                  >
-                    Proposed:{" "}
-                    {
-                      actionLabels[
-                        decision.action
-                      ]
-                    }
-                  </span>
-                </div>
-
-                <dl className="reviewDecisionMeta">
-                  <div>
-                    <dt>Page</dt>
-                    <dd>
-                      {
-                        decision.page_number
-                      }
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt>Confidence</dt>
-                    <dd>
-                      {formatConfidence(
-                        decision.confidence,
-                      )}
-                    </dd>
-                  </div>
-
-                  <div>
-                    <dt>Rule</dt>
-                    <dd>
-                      {decision.rule_id}
-                    </dd>
-                  </div>
-                </dl>
-
-                <div className="reviewRationale">
-                  <span>
-                    Why this decision?
-                  </span>
-
-                  <p>
-                    {decision.rationale}
-                  </p>
-                </div>
-
-                <div className="reviewChoice">
-                  <span>
-                    Final treatment
-                  </span>
-
-                  <div className="reviewChoiceButtons">
-                    <button
-                      type="button"
-                      className={`reviewChoiceButton ${
-                        selected ===
-                        "retain"
-                          ? "reviewChoiceButtonActive"
-                          : ""
-                      }`}
-                      onClick={() =>
-                        chooseAction(
-                          decision.id,
-                          "retain",
-                        )
-                      }
-                      disabled={
-                        completedReview !==
-                        null
-                      }
-                    >
-                      Retain
-                    </button>
-
-                    <button
-                      type="button"
-                      className={`reviewChoiceButton ${
-                        selected ===
-                        "redact"
-                          ? "reviewChoiceButtonDanger"
-                          : ""
-                      }`}
-                      onClick={() =>
-                        chooseAction(
-                          decision.id,
-                          "redact",
-                        )
-                      }
-                      disabled={
-                        completedReview !==
-                        null
-                      }
-                    >
-                      Redact
-                    </button>
-                  </div>
-
-                  {!selected ? (
-                    <p className="reviewRequired">
-                      A final treatment is
-                      required.
-                    </p>
-                  ) : null}
-                </div>
-
-                <button
-                  className="reviewLocateButton"
-                  type="button"
-                  onClick={() =>
-                    choosePage(
-                      decision.page_number,
-                    )
-                  }
-                >
-                  View on page{" "}
-                  {decision.page_number}
-                </button>
-              </article>
-            );
-          },
-        )}
-      </div>
-
-      {evaluation.decisions.length === 0 ? (
-        <div className="reviewEmptyState">
           <h3>
-            No sensitive regions detected
+            Needs your decision
           </h3>
 
           <p>
-            The policy evaluation completed
-            without producing any reviewable
-            regions.
+            Only uncertain policy decisions
+            require manual input.
           </p>
         </div>
-      ) : null}
+
+        <div className="reviewPriorityActions">
+          <span className="reviewPriorityBadge">
+            {reviewDecisions.length}{" "}
+            {reviewDecisions.length === 1
+              ? "item"
+              : "items"}
+          </span>
+
+          {!completedReview ? (
+            <button
+              className="reviewRefreshButton"
+              type="button"
+              onClick={loadReview}
+              disabled={
+                isLoading ||
+                isSubmitting
+              }
+            >
+              {isLoading
+                ? "Refreshing..."
+                : "Refresh"}
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {reviewDecisions.length > 0 ? (
+        <div className="reviewDecisionList">
+          {reviewDecisions.map(
+            (decision) =>
+              renderDecisionCard(
+                decision,
+                "required",
+              ),
+          )}
+        </div>
+      ) : (
+        <div className="reviewNoManualReview">
+          <h3>
+            No manual decisions required
+          </h3>
+
+          <p>
+            Every detected region has a
+            purpose-aware system
+            recommendation. You can still
+            inspect and override those
+            recommendations below.
+          </p>
+        </div>
+      )}
+
+      <div className="reviewRecommendationPanel">
+        <div className="reviewRecommendationHeader">
+          <div>
+            <p className="eyebrow">
+              System recommendations
+            </p>
+
+            <h3>
+              {recommendedDecisions.length}{" "}
+              pre-resolved decisions
+            </h3>
+
+            <p>
+              {evaluation.redact_count} are
+              recommended for redaction and{" "}
+              {evaluation.retain_count} are
+              recommended for retention.
+              These are accepted
+              automatically unless you
+              override them.
+            </p>
+          </div>
+
+          <button
+            className="reviewRecommendationToggle"
+            type="button"
+            onClick={() =>
+              setShowRecommendations(
+                (current) =>
+                  !current,
+              )
+            }
+            aria-expanded={
+              showRecommendations
+            }
+          >
+            {showRecommendations
+              ? "Hide recommendations"
+              : "Show recommendations"}
+          </button>
+        </div>
+
+        {showRecommendations ? (
+          <div className="reviewDecisionList reviewRecommendationList">
+            {recommendedDecisions.map(
+              (decision) =>
+                renderDecisionCard(
+                  decision,
+                  "recommendation",
+                ),
+            )}
+          </div>
+        ) : null}
+      </div>
 
       {!completedReview &&
       evaluation.decisions.length > 0 ? (
@@ -872,12 +1224,17 @@ export function ReviewWorkspace({
 
             <p>
               {unresolvedCount > 0
-                ? `${unresolvedCount} decision${
+                ? `${unresolvedCount} uncertain ${
                     unresolvedCount === 1
-                      ? ""
-                      : "s"
-                  } still require a final treatment.`
-                : "Every decision is resolved and ready to submit."}
+                      ? "decision still requires"
+                      : "decisions still require"
+                  } a final treatment.`
+                : `All ${reviewDecisions.length} uncertain ${
+                    reviewDecisions.length ===
+                    1
+                      ? "decision is"
+                      : "decisions are"
+                  } resolved. The remaining ${recommendedDecisions.length} system recommendations will be used unless overridden.`}
             </p>
 
             {error ? (

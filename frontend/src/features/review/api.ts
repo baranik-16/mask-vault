@@ -1,4 +1,4 @@
-import { PUBLIC_API_BASE_URL } from "@/lib/config";
+﻿import { PUBLIC_API_BASE_URL } from "@/lib/config";
 
 import type {
   EntityDetectionRun,
@@ -130,6 +130,30 @@ export async function getHumanReview(
       cache: "no-store",
     },
   );
+
+  if (!response.ok) {
+    throw new Error(
+      await readError(response),
+    );
+  }
+
+  return (await response.json()) as HumanReviewRun;
+}
+
+export async function getOptionalHumanReview(
+  documentId: string,
+): Promise<HumanReviewRun | null> {
+  const response = await fetch(
+    `${PUBLIC_API_BASE_URL}/api/v1/documents/${documentId}/review`,
+    {
+      method: "GET",
+      cache: "no-store",
+    },
+  );
+
+  if (response.status === 404) {
+    return null;
+  }
 
   if (!response.ok) {
     throw new Error(
