@@ -53,3 +53,5 @@ build/
 
 runtime/diagnostics/*
 !runtime/diagnostics/.gitkeep
+backend/data/contextual_pii/raw/
+backend/data/contextual_pii/processed/
