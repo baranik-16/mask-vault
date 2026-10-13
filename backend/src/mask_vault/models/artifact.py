@@ -47,6 +47,7 @@ class DocumentArtifact(TimestampMixin, Base):
             ArtifactKind,
             values_callable=_enum_values,
             native_enum=False,
+            length=64,
             create_constraint=True,
             name="document_artifact_kind",
         ),
