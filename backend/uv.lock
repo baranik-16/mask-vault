@@ -903,6 +903,8 @@ pii = [
 ]
 training = [
     { name = "datasets" },
+    { name = "torch", version = "2.14.0", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'darwin'" },
+    { name = "torch", version = "2.14.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform != 'darwin'" },
 ]
 
 [package.metadata]
@@ -943,7 +945,10 @@ pii = [
     { name = "presidio-analyzer", specifier = "==2.2.360" },
     { name = "spacy", specifier = ">=3.8,<3.9" },
 ]
-training = [{ name = "datasets", specifier = ">=4.0,<5.0" }]
+training = [
+    { name = "datasets", specifier = ">=4.0,<5.0" },
+    { name = "torch", specifier = ">=2.7,<3.0", index = "https://download.pytorch.org/whl/cpu" },
+]
 
 [[package]]
 name = "mdurl"

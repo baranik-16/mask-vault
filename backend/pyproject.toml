@@ -45,6 +45,7 @@ layout = [
 ]
 training = [
   "datasets>=4.0,<5.0",
+  "torch>=2.7,<3.0",
 ]
 
 [build-system]
