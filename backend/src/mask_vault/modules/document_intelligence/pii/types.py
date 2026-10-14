@@ -37,6 +37,7 @@ class DetectorSource(StrEnum):
     PRESIDIO = "presidio"
     LAYOUT_MODEL = "layout_model"
     CONTEXTUAL_NER = "contextual_ner"
+    CUSTOM_CONTEXTUAL_MODEL = "custom_contextual_model"
     CONTEXTUAL_ADDRESS = "contextual_address"
     LAYOUT_RELATION = "layout_relation"
 
