@@ -86,7 +86,25 @@ def _parse_arguments() -> argparse.Namespace:
         type=int,
         default=64,
     )
+    parser.add_argument(
+        "--maximum-epochs",
+        type=int,
+        default=None,
+        help=(
+            "Override the default maximum number "
+            "of training epochs."
+        ),
+    )
 
+    parser.add_argument(
+        "--early-stopping-patience",
+        type=int,
+        default=None,
+        help=(
+            "Override the default early-stopping "
+            "patience."
+        ),
+    )
     parser.add_argument(
         "--device",
         choices=(
@@ -420,18 +438,46 @@ def main() -> None:
         / "history.json"
     )
 
+    default_maximum_epochs = (
+        2
+        if args.smoke
+        else 20
+    )
+
+    default_early_stopping_patience = (
+        2
+        if args.smoke
+        else 3
+    )
+
+    maximum_epochs = (
+        args.maximum_epochs
+        if args.maximum_epochs is not None
+        else default_maximum_epochs
+    )
+
+    early_stopping_patience = (
+        args.early_stopping_patience
+        if args.early_stopping_patience is not None
+        else default_early_stopping_patience
+    )
+
+    if maximum_epochs < 1:
+        raise ValueError(
+            "maximum-epochs must be at least 1."
+        )
+
+    if early_stopping_patience < 1:
+        raise ValueError(
+            "early-stopping-patience must be at least 1."
+        )
+
     training_config = TrainingConfig(
         learning_rate=1e-3,
         weight_decay=0.01,
-        maximum_epochs=(
-            2
-            if args.smoke
-            else 20
-        ),
+        maximum_epochs=maximum_epochs,
         early_stopping_patience=(
-            2
-            if args.smoke
-            else 3
+            early_stopping_patience
         ),
         maximum_gradient_norm=5.0,
         seed=42,
