@@ -43,6 +43,10 @@ layout = [
   "torch>=2.7,<3.0",
   "transformers>=4.56,<4.58",
 ]
+training = [
+  "datasets>=4.0,<5.0",
+  "torch>=2.7,<3.0",
+]
 
 [build-system]
 requires = ["hatchling>=1.27,<2.0"]
@@ -83,6 +87,8 @@ module = [
   "torch.*",
   "transformers",
   "transformers.*",
+  "datasets",
+  "datasets.*",
 ]
 ignore_missing_imports = true
 
