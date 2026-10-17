@@ -240,7 +240,7 @@ class StructuredPiiDetectionService:
                     except Exception:
                         shadow_failures += 1
 
-                        logger.exception(
+                        logger.warning(
                             "custom_contextual_shadow_inference_failed",
                             extra={
                                 "document_id": str(document.id),

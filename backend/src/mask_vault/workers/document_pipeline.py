@@ -140,7 +140,7 @@ async def process_document_job(
                                 get_custom_contextual_shadow_detector()
                             )
                         except Exception:
-                            logger.exception(
+                            logger.warning(
                                 "custom_contextual_shadow_initialization_failed",
                                 extra={
                                     "job_id": str(job_id),
