@@ -142,6 +142,29 @@ class Settings(BaseSettings):
         le=1.0,
     )
 
+    # Custom contextual NER shadow evaluation.
+    #
+    # Disabled by default. Shadow detections are diagnostic only and
+    # must never enter the production entity candidate collection.
+
+    contextual_ner_shadow_enabled: bool = False
+
+    contextual_ner_shadow_checkpoint_path: Path = Path(
+        "data/contextual_pii/processed/model_runs/"
+        "contextual_pii_v3_cpu_seed42/best.pt"
+    )
+
+    contextual_ner_shadow_vocabulary_path: Path = Path(
+        "data/contextual_pii/processed/"
+        "contextual_pii_v3_vocab_freq1.json"
+    )
+
+    contextual_ner_shadow_evidence_score: float = Field(
+        default=0.75,
+        ge=0.0,
+        le=1.0,
+    )
+
     # Contextual address evidence
 
     contextual_address_enabled: bool = True

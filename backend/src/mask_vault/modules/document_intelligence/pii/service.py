@@ -7,6 +7,7 @@ import json
 from hashlib import sha256
 from logging import getLogger
 from time import perf_counter
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from PIL import Image
@@ -45,6 +46,11 @@ from mask_vault.modules.document_intelligence.pii.contextual_address import (
 from mask_vault.modules.document_intelligence.pii.contextual_ner import (
     ContextualNerDetector,
 )
+
+if TYPE_CHECKING:
+    from mask_vault.modules.document_intelligence.pii.custom_contextual_model import (
+        CustomContextualPiiDetector,
+    )
 from mask_vault.modules.document_intelligence.pii.merge import (
     merge_detection_candidates,
 )
@@ -86,6 +92,8 @@ class StructuredPiiDetectionService:
         presidio_enabled: bool,
         contextual_ner_detector: ContextualNerDetector | None = None,
         contextual_ner_enabled: bool = False,
+        contextual_ner_shadow_detector: CustomContextualPiiDetector | None = None,
+        contextual_ner_shadow_enabled: bool = False,
         contextual_address_detector: ContextualAddressDetector | None = None,
         contextual_address_enabled: bool = False,
         layout_builder: LayoutRepresentationBuilder | None = None,
@@ -107,6 +115,9 @@ class StructuredPiiDetectionService:
 
         self._contextual_ner_detector = contextual_ner_detector
         self._contextual_ner_enabled = contextual_ner_enabled
+
+        self._contextual_ner_shadow_detector = contextual_ner_shadow_detector
+        self._contextual_ner_shadow_enabled = contextual_ner_shadow_enabled
 
         self._contextual_address_detector = contextual_address_detector
         self._contextual_address_enabled = contextual_address_enabled
@@ -182,6 +193,12 @@ class StructuredPiiDetectionService:
 
             candidates: list[DetectionCandidate] = []
 
+            shadow_pages_evaluated = 0
+            shadow_reference_count = 0
+            shadow_candidate_count = 0
+            shadow_exact_overlap = 0
+            shadow_failures = 0
+
             for page in manifest.pages:
                 index = PageTextIndex.from_page(page)
 
@@ -195,13 +212,72 @@ class StructuredPiiDetectionService:
                         )
                     )
 
-                if self._contextual_ner_enabled and self._contextual_ner_detector is not None:
+                contextual_ner_candidates: list[DetectionCandidate] = []
+
+                if (
+                    self._contextual_ner_enabled
+                    and self._contextual_ner_detector is not None
+                ):
+                    contextual_ner_candidates = await asyncio.to_thread(
+                        self._contextual_ner_detector.detect,
+                        index,
+                    )
+
                     candidates.extend(
-                        await asyncio.to_thread(
-                            self._contextual_ner_detector.detect,
+                        contextual_ner_candidates
+                    )
+
+                if (
+                    self._contextual_ner_shadow_enabled
+                    and self._contextual_ner_shadow_detector is not None
+                ):
+                    try:
+                        shadow_candidates = await asyncio.to_thread(
+                            self._contextual_ner_shadow_detector.detect,
                             index,
                         )
-                    )
+
+                    except Exception:
+                        shadow_failures += 1
+
+                        logger.exception(
+                            "custom_contextual_shadow_inference_failed",
+                            extra={
+                                "document_id": str(document.id),
+                                "job_id": str(job.id),
+                                "page_number": page.page_number,
+                            },
+                        )
+
+                    else:
+                        reference_keys = {
+                            (
+                                item.entity_type.value,
+                                item.start,
+                                item.end,
+                            )
+                            for item in contextual_ner_candidates
+                        }
+
+                        shadow_keys = {
+                            (
+                                item.entity_type.value,
+                                item.start,
+                                item.end,
+                            )
+                            for item in shadow_candidates
+                        }
+
+                        shadow_pages_evaluated += 1
+                        shadow_reference_count += len(
+                            reference_keys
+                        )
+                        shadow_candidate_count += len(
+                            shadow_keys
+                        )
+                        shadow_exact_overlap += len(
+                            reference_keys & shadow_keys
+                        )
 
                 if (
                     self._contextual_address_enabled
@@ -365,6 +441,30 @@ class StructuredPiiDetectionService:
                 attribute_names=["entities"],
             )
 
+            if self._contextual_ner_shadow_enabled:
+                logger.info(
+                    "custom_contextual_shadow_completed",
+                    extra={
+                        "document_id": str(document.id),
+                        "job_id": str(job.id),
+                        "pages_evaluated": shadow_pages_evaluated,
+                        "reference_entity_count": shadow_reference_count,
+                        "shadow_entity_count": shadow_candidate_count,
+                        "exact_overlap_count": shadow_exact_overlap,
+                        "reference_only_count": max(
+                            0,
+                            shadow_reference_count
+                            - shadow_exact_overlap,
+                        ),
+                        "shadow_only_count": max(
+                            0,
+                            shadow_candidate_count
+                            - shadow_exact_overlap,
+                        ),
+                        "failure_count": shadow_failures,
+                    },
+                )
+
             logger.info(
                 "local_entity_detection_completed",
                 extra={
@@ -374,6 +474,9 @@ class StructuredPiiDetectionService:
                     "detector_version": (_DETECTOR_VERSION),
                     "presidio_enabled": (self._presidio_enabled),
                     "contextual_ner_enabled": (self._contextual_ner_enabled),
+                    "contextual_ner_shadow_enabled": (
+                        self._contextual_ner_shadow_enabled
+                    ),
                     "contextual_address_enabled": (self._contextual_address_enabled),
                     "layout_relation_enabled": (self._layout_relation_enabled),
                     "layout_model_enabled": (self._layout_model_enabled),

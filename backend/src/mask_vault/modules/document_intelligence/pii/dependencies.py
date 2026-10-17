@@ -1,6 +1,9 @@
 """Dependency providers for local structured PII detection."""
 
+from __future__ import annotations
+
 from functools import lru_cache
+from typing import TYPE_CHECKING
 
 from mask_vault.core.config import get_settings
 from mask_vault.modules.document_intelligence.pii.contextual_address import (
@@ -9,6 +12,11 @@ from mask_vault.modules.document_intelligence.pii.contextual_address import (
 from mask_vault.modules.document_intelligence.pii.contextual_ner import (
     ContextualNerDetector,
 )
+
+if TYPE_CHECKING:
+    from mask_vault.modules.document_intelligence.pii.custom_contextual_model import (
+        CustomContextualPiiDetector,
+    )
 from mask_vault.modules.document_intelligence.pii.presidio_detector import (
     PresidioStructuredDetector,
 )
@@ -43,6 +51,23 @@ def get_contextual_ner_detector() -> ContextualNerDetector:
     return ContextualNerDetector(
         model_name=settings.contextual_ner_model,
         evidence_score=settings.contextual_ner_evidence_score,
+    )
+
+
+@lru_cache(maxsize=1)
+def get_custom_contextual_shadow_detector() -> CustomContextualPiiDetector:
+    """Load the custom contextual model for diagnostic shadow inference."""
+
+    from mask_vault.modules.document_intelligence.pii.custom_contextual_model import (
+        CustomContextualPiiDetector,
+    )
+
+    settings = get_settings()
+
+    return CustomContextualPiiDetector(
+        checkpoint_path=settings.contextual_ner_shadow_checkpoint_path,
+        vocabulary_path=settings.contextual_ner_shadow_vocabulary_path,
+        evidence_score=settings.contextual_ner_shadow_evidence_score,
     )
 
 

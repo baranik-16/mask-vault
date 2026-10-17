@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from logging import getLogger
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from mask_vault.core.config import get_settings
@@ -43,9 +44,15 @@ from mask_vault.modules.document_intelligence.pii.contextual_address import (
 from mask_vault.modules.document_intelligence.pii.contextual_ner import (
     ContextualNerDetector,
 )
+
+if TYPE_CHECKING:
+    from mask_vault.modules.document_intelligence.pii.custom_contextual_model import (
+        CustomContextualPiiDetector,
+    )
 from mask_vault.modules.document_intelligence.pii.dependencies import (
     get_contextual_address_detector,
     get_contextual_ner_detector,
+    get_custom_contextual_shadow_detector,
     get_presidio_detector,
     get_structured_pattern_detector,
 )
@@ -110,6 +117,7 @@ async def process_document_job(
             if settings.pii_detection_enabled:
                 presidio_detector: PresidioStructuredDetector | None = None
                 contextual_ner_detector: ContextualNerDetector | None = None
+                contextual_ner_shadow_detector: CustomContextualPiiDetector | None = None
                 contextual_address_detector: ContextualAddressDetector | None = None
 
                 if settings.presidio_enabled:
@@ -117,6 +125,33 @@ async def process_document_job(
 
                 if settings.contextual_ner_enabled:
                     contextual_ner_detector = get_contextual_ner_detector()
+
+                if settings.contextual_ner_shadow_enabled:
+                    if contextual_ner_detector is None:
+                        logger.warning(
+                            "custom_contextual_shadow_reference_unavailable",
+                            extra={
+                                "job_id": str(job_id),
+                            },
+                        )
+                    else:
+                        try:
+                            contextual_ner_shadow_detector = (
+                                get_custom_contextual_shadow_detector()
+                            )
+                        except Exception:
+                            logger.exception(
+                                "custom_contextual_shadow_initialization_failed",
+                                extra={
+                                    "job_id": str(job_id),
+                                },
+                            )
+
+                contextual_ner_shadow_active = (
+                    settings.contextual_ner_shadow_enabled
+                    and contextual_ner_detector is not None
+                    and contextual_ner_shadow_detector is not None
+                )
 
                 if settings.contextual_address_enabled:
                     contextual_address_detector = get_contextual_address_detector()
@@ -168,6 +203,10 @@ async def process_document_job(
                     presidio_enabled=settings.presidio_enabled,
                     contextual_ner_detector=contextual_ner_detector,
                     contextual_ner_enabled=settings.contextual_ner_enabled,
+                    contextual_ner_shadow_detector=contextual_ner_shadow_detector,
+                    contextual_ner_shadow_enabled=(
+                        contextual_ner_shadow_active
+                    ),
                     contextual_address_detector=contextual_address_detector,
                     contextual_address_enabled=settings.contextual_address_enabled,
                     layout_builder=layout_builder,
