@@ -1,0 +1,941 @@
+{
+  "schema_version": "1.0",
+  "seed": 20261019,
+  "client_training_records": {
+    "client-bank": 48,
+    "client-payroll": 36,
+    "client-academic": 24
+  },
+  "total_training_records": 108,
+  "total_test_records": 36,
+  "model_state_bytes": 126768,
+  "raw_records_shared_during_federated_training": false,
+  "secure_aggregation_mode": "pairwise_additive_mask_cancellation_simulation; not production SecAgg/SecAgg+",
+  "communication_estimate_excludes_mask_key_exchange": true,
+  "local_only": {
+    "per_client_macro_f1": {
+      "client-bank": 1.0,
+      "client-payroll": 1.0,
+      "client-academic": 1.0
+    },
+    "mean_client_macro_f1": 1.0,
+    "worst_client_macro_f1": 1.0
+  },
+  "centralized": {
+    "evaluation": {
+      "global_macro_f1": 1.0,
+      "global_micro_f1": 1.0,
+      "per_client_macro_f1": {
+        "client-bank": 1.0,
+        "client-payroll": 1.0,
+        "client-academic": 1.0
+      },
+      "worst_client_macro_f1": 1.0
+    }
+  },
+  "federated": [
+    {
+      "strategy": "fedavg",
+      "rounds": [
+        {
+          "round_number": 1,
+          "training_loss_by_client": {
+            "client-bank": 10.55570650100708,
+            "client-payroll": 9.838733990987143,
+            "client-academic": 8.949082374572754
+          },
+          "evaluation": {
+            "global_macro_f1": 0.0,
+            "global_micro_f1": 0.0,
+            "per_client_macro_f1": {
+              "client-bank": 0.0,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 760608
+        },
+        {
+          "round_number": 2,
+          "training_loss_by_client": {
+            "client-bank": 8.6678307056427,
+            "client-payroll": 8.294141133626303,
+            "client-academic": 7.930126905441284
+          },
+          "evaluation": {
+            "global_macro_f1": 0.0,
+            "global_micro_f1": 0.0,
+            "per_client_macro_f1": {
+              "client-bank": 0.0,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 1521216
+        },
+        {
+          "round_number": 3,
+          "training_loss_by_client": {
+            "client-bank": 7.157404065132141,
+            "client-payroll": 7.188645362854004,
+            "client-academic": 7.155388832092285
+          },
+          "evaluation": {
+            "global_macro_f1": 0.0,
+            "global_micro_f1": 0.0,
+            "per_client_macro_f1": {
+              "client-bank": 0.0,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 2281824
+        },
+        {
+          "round_number": 4,
+          "training_loss_by_client": {
+            "client-bank": 6.114981055259705,
+            "client-payroll": 6.5000236829121905,
+            "client-academic": 6.412297010421753
+          },
+          "evaluation": {
+            "global_macro_f1": 0.020833333333333332,
+            "global_micro_f1": 0.024691358024691357,
+            "per_client_macro_f1": {
+              "client-bank": 0.044444444444444446,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 3042432
+        },
+        {
+          "round_number": 5,
+          "training_loss_by_client": {
+            "client-bank": 5.057508826255798,
+            "client-payroll": 5.749187310536702,
+            "client-academic": 5.943767547607422
+          },
+          "evaluation": {
+            "global_macro_f1": 0.17886178861788618,
+            "global_micro_f1": 0.2444444444444444,
+            "per_client_macro_f1": {
+              "client-bank": 0.3055555555555555,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 3803040
+        },
+        {
+          "round_number": 6,
+          "training_loss_by_client": {
+            "client-bank": 3.795848309993744,
+            "client-payroll": 4.969190756479899,
+            "client-academic": 5.353269100189209
+          },
+          "evaluation": {
+            "global_macro_f1": 0.29415461973601503,
+            "global_micro_f1": 0.36000000000000004,
+            "per_client_macro_f1": {
+              "client-bank": 0.3796296296296296,
+              "client-payroll": 0.18055555555555558,
+              "client-academic": 0.1111111111111111
+            },
+            "worst_client_macro_f1": 0.1111111111111111
+          },
+          "cumulative_communication_bytes": 4563648
+        },
+        {
+          "round_number": 7,
+          "training_loss_by_client": {
+            "client-bank": 2.8671152591705322,
+            "client-payroll": 4.074857155481975,
+            "client-academic": 4.756660223007202
+          },
+          "evaluation": {
+            "global_macro_f1": 0.3898743532889875,
+            "global_micro_f1": 0.4761904761904762,
+            "per_client_macro_f1": {
+              "client-bank": 0.5555555555555555,
+              "client-payroll": 0.31070889894419307,
+              "client-academic": 0.1111111111111111
+            },
+            "worst_client_macro_f1": 0.1111111111111111
+          },
+          "cumulative_communication_bytes": 5324256
+        },
+        {
+          "round_number": 8,
+          "training_loss_by_client": {
+            "client-bank": 2.048650324344635,
+            "client-payroll": 3.3046255906422934,
+            "client-academic": 4.089090585708618
+          },
+          "evaluation": {
+            "global_macro_f1": 0.5290552584670232,
+            "global_micro_f1": 0.6666666666666667,
+            "per_client_macro_f1": {
+              "client-bank": 0.6444444444444445,
+              "client-payroll": 0.5424242424242424,
+              "client-academic": 0.2222222222222222
+            },
+            "worst_client_macro_f1": 0.2222222222222222
+          },
+          "cumulative_communication_bytes": 6084864
+        },
+        {
+          "round_number": 9,
+          "training_loss_by_client": {
+            "client-bank": 1.4415108859539032,
+            "client-payroll": 2.3878724575042725,
+            "client-academic": 3.447548747062683
+          },
+          "evaluation": {
+            "global_macro_f1": 0.6444840562487621,
+            "global_micro_f1": 0.7559055118110237,
+            "per_client_macro_f1": {
+              "client-bank": 0.7555555555555555,
+              "client-payroll": 0.6363636363636364,
+              "client-academic": 0.27450980392156865
+            },
+            "worst_client_macro_f1": 0.27450980392156865
+          },
+          "cumulative_communication_bytes": 6845472
+        },
+        {
+          "round_number": 10,
+          "training_loss_by_client": {
+            "client-bank": 0.904912531375885,
+            "client-payroll": 1.9768383105595906,
+            "client-academic": 2.844786047935486
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8160919540229884,
+            "global_micro_f1": 0.8551724137931035,
+            "per_client_macro_f1": {
+              "client-bank": 0.9824561403508772,
+              "client-payroll": 0.6388888888888888,
+              "client-academic": 0.5185185185185185
+            },
+            "worst_client_macro_f1": 0.5185185185185185
+          },
+          "cumulative_communication_bytes": 7606080
+        },
+        {
+          "round_number": 11,
+          "training_loss_by_client": {
+            "client-bank": 0.5754095986485481,
+            "client-payroll": 1.36616446574529,
+            "client-academic": 2.5503339767456055
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8255696713046984,
+            "global_micro_f1": 0.8551724137931035,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 0.6666666666666666,
+              "client-academic": 0.45584045584045585
+            },
+            "worst_client_macro_f1": 0.45584045584045585
+          },
+          "cumulative_communication_bytes": 8366688
+        },
+        {
+          "round_number": 12,
+          "training_loss_by_client": {
+            "client-bank": 0.3098752535879612,
+            "client-payroll": 1.005781392256419,
+            "client-academic": 2.302323281764984
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8485581770518249,
+            "global_micro_f1": 0.8827586206896552,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 0.6666666666666666,
+              "client-academic": 0.5299145299145299
+            },
+            "worst_client_macro_f1": 0.5299145299145299
+          },
+          "cumulative_communication_bytes": 9127296
+        },
+        {
+          "round_number": 13,
+          "training_loss_by_client": {
+            "client-bank": 0.23487524315714836,
+            "client-payroll": 0.6993218660354614,
+            "client-academic": 1.4460016787052155
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8591954022988505,
+            "global_micro_f1": 0.8783783783783784,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 1.0,
+              "client-academic": 0.48148148148148145
+            },
+            "worst_client_macro_f1": 0.48148148148148145
+          },
+          "cumulative_communication_bytes": 9887904
+        },
+        {
+          "round_number": 14,
+          "training_loss_by_client": {
+            "client-bank": 0.11763227172195911,
+            "client-payroll": 0.3441435992717743,
+            "client-academic": 1.2716799676418304
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8878302077031659,
+            "global_micro_f1": 0.9115646258503401,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 1.0,
+              "client-academic": 0.5669515669515669
+            },
+            "worst_client_macro_f1": 0.5669515669515669
+          },
+          "cumulative_communication_bytes": 10648512
+        },
+        {
+          "round_number": 15,
+          "training_loss_by_client": {
+            "client-bank": 0.044574220199137926,
+            "client-payroll": 0.2674850324789683,
+            "client-academic": 1.0664594173431396
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8948101706722397,
+            "global_micro_f1": 0.9127516778523489,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 1.0,
+              "client-academic": 0.6296296296296297
+            },
+            "worst_client_macro_f1": 0.6296296296296297
+          },
+          "cumulative_communication_bytes": 11409120
+        }
+      ],
+      "final_evaluation": {
+        "global_macro_f1": 0.8948101706722397,
+        "global_micro_f1": 0.9127516778523489,
+        "per_client_macro_f1": {
+          "client-bank": 1.0,
+          "client-payroll": 1.0,
+          "client-academic": 0.6296296296296297
+        },
+        "worst_client_macro_f1": 0.6296296296296297
+      },
+      "total_communication_bytes": 11409120
+    },
+    {
+      "strategy": "fedprox",
+      "rounds": [
+        {
+          "round_number": 1,
+          "training_loss_by_client": {
+            "client-bank": 10.58831524848938,
+            "client-payroll": 9.856953303019205,
+            "client-academic": 8.956458568572998
+          },
+          "evaluation": {
+            "global_macro_f1": 0.0,
+            "global_micro_f1": 0.0,
+            "per_client_macro_f1": {
+              "client-bank": 0.0,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 760608
+        },
+        {
+          "round_number": 2,
+          "training_loss_by_client": {
+            "client-bank": 8.704840660095215,
+            "client-payroll": 8.314765612284342,
+            "client-academic": 7.936800479888916
+          },
+          "evaluation": {
+            "global_macro_f1": 0.0,
+            "global_micro_f1": 0.0,
+            "per_client_macro_f1": {
+              "client-bank": 0.0,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 1521216
+        },
+        {
+          "round_number": 3,
+          "training_loss_by_client": {
+            "client-bank": 7.197904944419861,
+            "client-payroll": 7.2100898424784345,
+            "client-academic": 7.162896394729614
+          },
+          "evaluation": {
+            "global_macro_f1": 0.0,
+            "global_micro_f1": 0.0,
+            "per_client_macro_f1": {
+              "client-bank": 0.0,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 2281824
+        },
+        {
+          "round_number": 4,
+          "training_loss_by_client": {
+            "client-bank": 6.159335255622864,
+            "client-payroll": 6.531958262125651,
+            "client-academic": 6.424875736236572
+          },
+          "evaluation": {
+            "global_macro_f1": 0.020833333333333332,
+            "global_micro_f1": 0.024691358024691357,
+            "per_client_macro_f1": {
+              "client-bank": 0.044444444444444446,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 3042432
+        },
+        {
+          "round_number": 5,
+          "training_loss_by_client": {
+            "client-bank": 5.119013547897339,
+            "client-payroll": 5.7833882967631025,
+            "client-academic": 5.962296009063721
+          },
+          "evaluation": {
+            "global_macro_f1": 0.17886178861788618,
+            "global_micro_f1": 0.2444444444444444,
+            "per_client_macro_f1": {
+              "client-bank": 0.3055555555555555,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 3803040
+        },
+        {
+          "round_number": 6,
+          "training_loss_by_client": {
+            "client-bank": 3.866728663444519,
+            "client-payroll": 5.015349706013997,
+            "client-academic": 5.3824379444122314
+          },
+          "evaluation": {
+            "global_macro_f1": 0.29415461973601503,
+            "global_micro_f1": 0.36000000000000004,
+            "per_client_macro_f1": {
+              "client-bank": 0.3796296296296296,
+              "client-payroll": 0.18055555555555558,
+              "client-academic": 0.1111111111111111
+            },
+            "worst_client_macro_f1": 0.1111111111111111
+          },
+          "cumulative_communication_bytes": 4563648
+        },
+        {
+          "round_number": 7,
+          "training_loss_by_client": {
+            "client-bank": 2.946692168712616,
+            "client-payroll": 4.126527229944865,
+            "client-academic": 4.790616750717163
+          },
+          "evaluation": {
+            "global_macro_f1": 0.3898743532889875,
+            "global_micro_f1": 0.4761904761904762,
+            "per_client_macro_f1": {
+              "client-bank": 0.5555555555555555,
+              "client-payroll": 0.31070889894419307,
+              "client-academic": 0.1111111111111111
+            },
+            "worst_client_macro_f1": 0.1111111111111111
+          },
+          "cumulative_communication_bytes": 5324256
+        },
+        {
+          "round_number": 8,
+          "training_loss_by_client": {
+            "client-bank": 2.1280476450920105,
+            "client-payroll": 3.3572471936543784,
+            "client-academic": 4.130982398986816
+          },
+          "evaluation": {
+            "global_macro_f1": 0.5290552584670232,
+            "global_micro_f1": 0.6666666666666667,
+            "per_client_macro_f1": {
+              "client-bank": 0.6444444444444445,
+              "client-payroll": 0.5424242424242424,
+              "client-academic": 0.2222222222222222
+            },
+            "worst_client_macro_f1": 0.2222222222222222
+          },
+          "cumulative_communication_bytes": 6084864
+        },
+        {
+          "round_number": 9,
+          "training_loss_by_client": {
+            "client-bank": 1.5118164271116257,
+            "client-payroll": 2.445875883102417,
+            "client-academic": 3.488105535507202
+          },
+          "evaluation": {
+            "global_macro_f1": 0.6156240273887333,
+            "global_micro_f1": 0.7460317460317459,
+            "per_client_macro_f1": {
+              "client-bank": 0.705050505050505,
+              "client-payroll": 0.6363636363636364,
+              "client-academic": 0.27450980392156865
+            },
+            "worst_client_macro_f1": 0.27450980392156865
+          },
+          "cumulative_communication_bytes": 6845472
+        },
+        {
+          "round_number": 10,
+          "training_loss_by_client": {
+            "client-bank": 0.9626039266586304,
+            "client-payroll": 2.037516434987386,
+            "client-academic": 2.9046117067337036
+          },
+          "evaluation": {
+            "global_macro_f1": 0.7996715927750411,
+            "global_micro_f1": 0.8472222222222222,
+            "per_client_macro_f1": {
+              "client-bank": 0.9629629629629629,
+              "client-payroll": 0.6388888888888888,
+              "client-academic": 0.5185185185185185
+            },
+            "worst_client_macro_f1": 0.5185185185185185
+          },
+          "cumulative_communication_bytes": 7606080
+        },
+        {
+          "round_number": 11,
+          "training_loss_by_client": {
+            "client-bank": 0.6275040432810783,
+            "client-payroll": 1.4217513998349507,
+            "client-academic": 2.59829580783844
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8255696713046984,
+            "global_micro_f1": 0.8551724137931035,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 0.6666666666666666,
+              "client-academic": 0.45584045584045585
+            },
+            "worst_client_macro_f1": 0.45584045584045585
+          },
+          "cumulative_communication_bytes": 8366688
+        },
+        {
+          "round_number": 12,
+          "training_loss_by_client": {
+            "client-bank": 0.3548411354422569,
+            "client-payroll": 1.0571964184443157,
+            "client-academic": 2.36498099565506
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8485581770518249,
+            "global_micro_f1": 0.8827586206896552,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 0.6666666666666666,
+              "client-academic": 0.5299145299145299
+            },
+            "worst_client_macro_f1": 0.5299145299145299
+          },
+          "cumulative_communication_bytes": 9127296
+        },
+        {
+          "round_number": 13,
+          "training_loss_by_client": {
+            "client-bank": 0.2813844494521618,
+            "client-payroll": 0.7501942912737528,
+            "client-academic": 1.5060465335845947
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8591954022988505,
+            "global_micro_f1": 0.8783783783783784,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 1.0,
+              "client-academic": 0.48148148148148145
+            },
+            "worst_client_macro_f1": 0.48148148148148145
+          },
+          "cumulative_communication_bytes": 9887904
+        },
+        {
+          "round_number": 14,
+          "training_loss_by_client": {
+            "client-bank": 0.15196242183446884,
+            "client-payroll": 0.38751020034154254,
+            "client-academic": 1.3324378430843353
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8878302077031659,
+            "global_micro_f1": 0.9115646258503401,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 1.0,
+              "client-academic": 0.5669515669515669
+            },
+            "worst_client_macro_f1": 0.5669515669515669
+          },
+          "cumulative_communication_bytes": 10648512
+        },
+        {
+          "round_number": 15,
+          "training_loss_by_client": {
+            "client-bank": 0.06585708819329739,
+            "client-payroll": 0.30231117208798725,
+            "client-academic": 1.1043942868709564
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8948101706722397,
+            "global_micro_f1": 0.9127516778523489,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 1.0,
+              "client-academic": 0.6296296296296297
+            },
+            "worst_client_macro_f1": 0.6296296296296297
+          },
+          "cumulative_communication_bytes": 11409120
+        }
+      ],
+      "final_evaluation": {
+        "global_macro_f1": 0.8948101706722397,
+        "global_micro_f1": 0.9127516778523489,
+        "per_client_macro_f1": {
+          "client-bank": 1.0,
+          "client-payroll": 1.0,
+          "client-academic": 0.6296296296296297
+        },
+        "worst_client_macro_f1": 0.6296296296296297
+      },
+      "total_communication_bytes": 11409120
+    },
+    {
+      "strategy": "fedavg_pairwise_mask_simulation",
+      "rounds": [
+        {
+          "round_number": 1,
+          "training_loss_by_client": {
+            "client-bank": 10.55570650100708,
+            "client-payroll": 9.838733990987143,
+            "client-academic": 8.949082374572754
+          },
+          "evaluation": {
+            "global_macro_f1": 0.0,
+            "global_micro_f1": 0.0,
+            "per_client_macro_f1": {
+              "client-bank": 0.0,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 760608
+        },
+        {
+          "round_number": 2,
+          "training_loss_by_client": {
+            "client-bank": 8.66783094406128,
+            "client-payroll": 8.294140974680582,
+            "client-academic": 7.930126905441284
+          },
+          "evaluation": {
+            "global_macro_f1": 0.0,
+            "global_micro_f1": 0.0,
+            "per_client_macro_f1": {
+              "client-bank": 0.0,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 1521216
+        },
+        {
+          "round_number": 3,
+          "training_loss_by_client": {
+            "client-bank": 7.157404065132141,
+            "client-payroll": 7.188645362854004,
+            "client-academic": 7.155389070510864
+          },
+          "evaluation": {
+            "global_macro_f1": 0.0,
+            "global_micro_f1": 0.0,
+            "per_client_macro_f1": {
+              "client-bank": 0.0,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 2281824
+        },
+        {
+          "round_number": 4,
+          "training_loss_by_client": {
+            "client-bank": 6.114981293678284,
+            "client-payroll": 6.500024159749349,
+            "client-academic": 6.412296295166016
+          },
+          "evaluation": {
+            "global_macro_f1": 0.020833333333333332,
+            "global_micro_f1": 0.024691358024691357,
+            "per_client_macro_f1": {
+              "client-bank": 0.044444444444444446,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 3042432
+        },
+        {
+          "round_number": 5,
+          "training_loss_by_client": {
+            "client-bank": 5.057508945465088,
+            "client-payroll": 5.749187310536702,
+            "client-academic": 5.943767786026001
+          },
+          "evaluation": {
+            "global_macro_f1": 0.17886178861788618,
+            "global_micro_f1": 0.2444444444444444,
+            "per_client_macro_f1": {
+              "client-bank": 0.3055555555555555,
+              "client-payroll": 0.0,
+              "client-academic": 0.0
+            },
+            "worst_client_macro_f1": 0.0
+          },
+          "cumulative_communication_bytes": 3803040
+        },
+        {
+          "round_number": 6,
+          "training_loss_by_client": {
+            "client-bank": 3.795848250389099,
+            "client-payroll": 4.969191074371338,
+            "client-academic": 5.353268384933472
+          },
+          "evaluation": {
+            "global_macro_f1": 0.29415461973601503,
+            "global_micro_f1": 0.36000000000000004,
+            "per_client_macro_f1": {
+              "client-bank": 0.3796296296296296,
+              "client-payroll": 0.18055555555555558,
+              "client-academic": 0.1111111111111111
+            },
+            "worst_client_macro_f1": 0.1111111111111111
+          },
+          "cumulative_communication_bytes": 4563648
+        },
+        {
+          "round_number": 7,
+          "training_loss_by_client": {
+            "client-bank": 2.8671159744262695,
+            "client-payroll": 4.074857393900554,
+            "client-academic": 4.756661415100098
+          },
+          "evaluation": {
+            "global_macro_f1": 0.3898743532889875,
+            "global_micro_f1": 0.4761904761904762,
+            "per_client_macro_f1": {
+              "client-bank": 0.5555555555555555,
+              "client-payroll": 0.31070889894419307,
+              "client-academic": 0.1111111111111111
+            },
+            "worst_client_macro_f1": 0.1111111111111111
+          },
+          "cumulative_communication_bytes": 5324256
+        },
+        {
+          "round_number": 8,
+          "training_loss_by_client": {
+            "client-bank": 2.0486505925655365,
+            "client-payroll": 3.304626782735189,
+            "client-academic": 4.089091539382935
+          },
+          "evaluation": {
+            "global_macro_f1": 0.5290552584670232,
+            "global_micro_f1": 0.6666666666666667,
+            "per_client_macro_f1": {
+              "client-bank": 0.6444444444444445,
+              "client-payroll": 0.5424242424242424,
+              "client-academic": 0.2222222222222222
+            },
+            "worst_client_macro_f1": 0.2222222222222222
+          },
+          "cumulative_communication_bytes": 6084864
+        },
+        {
+          "round_number": 9,
+          "training_loss_by_client": {
+            "client-bank": 1.4415109008550644,
+            "client-payroll": 2.3878725369771323,
+            "client-academic": 3.4475488662719727
+          },
+          "evaluation": {
+            "global_macro_f1": 0.6444840562487621,
+            "global_micro_f1": 0.7559055118110237,
+            "per_client_macro_f1": {
+              "client-bank": 0.7555555555555555,
+              "client-payroll": 0.6363636363636364,
+              "client-academic": 0.27450980392156865
+            },
+            "worst_client_macro_f1": 0.27450980392156865
+          },
+          "cumulative_communication_bytes": 6845472
+        },
+        {
+          "round_number": 10,
+          "training_loss_by_client": {
+            "client-bank": 0.9049098938703537,
+            "client-payroll": 1.9768377542495728,
+            "client-academic": 2.844804286956787
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8160919540229884,
+            "global_micro_f1": 0.8551724137931035,
+            "per_client_macro_f1": {
+              "client-bank": 0.9824561403508772,
+              "client-payroll": 0.6388888888888888,
+              "client-academic": 0.5185185185185185
+            },
+            "worst_client_macro_f1": 0.5185185185185185
+          },
+          "cumulative_communication_bytes": 7606080
+        },
+        {
+          "round_number": 11,
+          "training_loss_by_client": {
+            "client-bank": 0.5754263252019882,
+            "client-payroll": 1.3661806186040242,
+            "client-academic": 2.5503589510917664
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8255696713046984,
+            "global_micro_f1": 0.8551724137931035,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 0.6666666666666666,
+              "client-academic": 0.45584045584045585
+            },
+            "worst_client_macro_f1": 0.45584045584045585
+          },
+          "cumulative_communication_bytes": 8366688
+        },
+        {
+          "round_number": 12,
+          "training_loss_by_client": {
+            "client-bank": 0.30988844484090805,
+            "client-payroll": 1.0059157609939575,
+            "client-academic": 2.3023271560668945
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8485581770518249,
+            "global_micro_f1": 0.8827586206896552,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 0.6666666666666666,
+              "client-academic": 0.5299145299145299
+            },
+            "worst_client_macro_f1": 0.5299145299145299
+          },
+          "cumulative_communication_bytes": 9127296
+        },
+        {
+          "round_number": 13,
+          "training_loss_by_client": {
+            "client-bank": 0.2348532285541296,
+            "client-payroll": 0.6992979248364767,
+            "client-academic": 1.446006417274475
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8591954022988505,
+            "global_micro_f1": 0.8783783783783784,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 1.0,
+              "client-academic": 0.48148148148148145
+            },
+            "worst_client_macro_f1": 0.48148148148148145
+          },
+          "cumulative_communication_bytes": 9887904
+        },
+        {
+          "round_number": 14,
+          "training_loss_by_client": {
+            "client-bank": 0.11771396733820438,
+            "client-payroll": 0.34415270884831745,
+            "client-academic": 1.2713132500648499
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8878302077031659,
+            "global_micro_f1": 0.9115646258503401,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 1.0,
+              "client-academic": 0.5669515669515669
+            },
+            "worst_client_macro_f1": 0.5669515669515669
+          },
+          "cumulative_communication_bytes": 10648512
+        },
+        {
+          "round_number": 15,
+          "training_loss_by_client": {
+            "client-bank": 0.044574100989848375,
+            "client-payroll": 0.2674447149038315,
+            "client-academic": 1.0665496289730072
+          },
+          "evaluation": {
+            "global_macro_f1": 0.8948101706722397,
+            "global_micro_f1": 0.9127516778523489,
+            "per_client_macro_f1": {
+              "client-bank": 1.0,
+              "client-payroll": 1.0,
+              "client-academic": 0.6296296296296297
+            },
+            "worst_client_macro_f1": 0.6296296296296297
+          },
+          "cumulative_communication_bytes": 11409120
+        }
+      ],
+      "final_evaluation": {
+        "global_macro_f1": 0.8948101706722397,
+        "global_micro_f1": 0.9127516778523489,
+        "per_client_macro_f1": {
+          "client-bank": 1.0,
+          "client-payroll": 1.0,
+          "client-academic": 0.6296296296296297
+        },
+        "worst_client_macro_f1": 0.6296296296296297
+      },
+      "total_communication_bytes": 11409120
+    }
+  ]
+}
