@@ -81,6 +81,8 @@ from mask_vault.modules.policy.evaluator import PurposePolicyEvaluator
 from mask_vault.modules.policy.service import PurposePolicyService
 from mask_vault.modules.redaction.engine import PermanentRedactionEngine
 from mask_vault.modules.redaction.service import PermanentRedactionService
+from mask_vault.modules.verification.service import SanitizedDocumentVerificationService
+from mask_vault.modules.verification.verifier import SanitizedDocumentVerifier
 
 logger = getLogger(__name__)
 
@@ -102,22 +104,41 @@ async def process_document_job(
         if (
             job is not None
             and job.stage
-            == ProcessingStage.REDACTION
+            in {
+                ProcessingStage.REDACTION,
+                ProcessingStage.VERIFICATION,
+            }
         ):
             try:
-                redaction = PermanentRedactionService(
-                    session=session,
-                    storage=storage,
-                    engine=PermanentRedactionEngine(),
+                if (
+                    job.stage
+                    == ProcessingStage.REDACTION
+                ):
+                    redaction = PermanentRedactionService(
+                        session=session,
+                        storage=storage,
+                        engine=PermanentRedactionEngine(),
+                    )
+
+                    await redaction.process_job(
+                        job_id
+                    )
+
+                verification = (
+                    SanitizedDocumentVerificationService(
+                        session=session,
+                        storage=storage,
+                        verifier=SanitizedDocumentVerifier(),
+                    )
                 )
 
-                await redaction.process_job(
+                await verification.process_job(
                     job_id
                 )
 
             except Exception:
                 logger.exception(
-                    "document_redaction_task_failed",
+                    "document_post_review_task_failed",
                     extra={
                         "job_id": str(job_id),
                     },

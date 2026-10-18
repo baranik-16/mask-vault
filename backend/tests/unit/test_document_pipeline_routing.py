@@ -161,3 +161,168 @@ async def test_redaction_stage_routes_directly_to_redaction(
     ]
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_verification_stage_routes_directly_to_verification(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    engine = create_async_engine(
+        "sqlite+aiosqlite:///"
+        f"{(tmp_path / 'verification.db').as_posix()}"
+    )
+
+    session_factory = async_sessionmaker(
+        engine,
+        expire_on_commit=False,
+    )
+
+    async with engine.begin() as connection:
+        await connection.run_sync(
+            Base.metadata.create_all
+        )
+
+    async with session_factory() as session:
+        document = Document(
+            document_type=(
+                DocumentType.BANK_STATEMENT
+            ),
+            sharing_purpose=(
+                SharingPurpose.PROOF_OF_ADDRESS
+            ),
+            status=DocumentStatus.PROCESSING,
+            media_type="application/pdf",
+            file_extension=".pdf",
+            byte_size=128,
+            page_count=1,
+            sha256_hex="0" * 64,
+            storage_key="objects/test.mvault",
+            retention_expires_at=(
+                datetime.now(UTC)
+                + timedelta(days=1)
+            ),
+        )
+
+        session.add(
+            document
+        )
+
+        await session.flush()
+
+        job = ProcessingJob(
+            document_id=document.id,
+            status=ProcessingJobStatus.QUEUED,
+            stage=ProcessingStage.VERIFICATION,
+            progress_percent=95,
+        )
+
+        session.add(
+            job
+        )
+
+        await session.commit()
+
+        job_id = job.id
+
+    verification_calls = []
+
+    class FakeVerificationService:
+        def __init__(
+            self,
+            *,
+            session: object,
+            storage: object,
+            verifier: object,
+        ) -> None:
+            del session
+            del storage
+            del verifier
+
+        async def process_job(
+            self,
+            received_job_id: object,
+        ) -> None:
+            verification_calls.append(
+                received_job_id
+            )
+
+    class ForbiddenRedactionService:
+        def __init__(
+            self,
+            *args: object,
+            **kwargs: object,
+        ) -> None:
+            del args
+            del kwargs
+
+            raise AssertionError(
+                "Redaction must not restart "
+                "for a VERIFICATION job."
+            )
+
+    class ForbiddenPreprocessingService:
+        def __init__(
+            self,
+            *args: object,
+            **kwargs: object,
+        ) -> None:
+            del args
+            del kwargs
+
+            raise AssertionError(
+                "Preprocessing must not restart "
+                "for a VERIFICATION job."
+            )
+
+    monkeypatch.setattr(
+        document_pipeline,
+        "SessionFactory",
+        session_factory,
+    )
+
+    monkeypatch.setattr(
+        document_pipeline,
+        "get_document_storage",
+        lambda: object(),
+    )
+
+    monkeypatch.setattr(
+        document_pipeline,
+        "get_settings",
+        lambda: object(),
+    )
+
+    monkeypatch.setattr(
+        document_pipeline,
+        "PermanentRedactionService",
+        ForbiddenRedactionService,
+    )
+
+    monkeypatch.setattr(
+        document_pipeline,
+        "SanitizedDocumentVerificationService",
+        FakeVerificationService,
+    )
+
+    monkeypatch.setattr(
+        document_pipeline,
+        "SanitizedDocumentVerifier",
+        lambda: object(),
+    )
+
+    monkeypatch.setattr(
+        document_pipeline,
+        "DocumentPreprocessingService",
+        ForbiddenPreprocessingService,
+    )
+
+    await document_pipeline.process_document_job(
+        job_id
+    )
+
+    assert verification_calls == [
+        job_id
+    ]
+
+    await engine.dispose()
