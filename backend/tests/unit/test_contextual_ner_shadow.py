@@ -396,6 +396,7 @@ async def test_disabled_shadow_detector_is_not_called(
 @pytest.mark.asyncio
 async def test_shadow_detections_never_enter_production_merge(
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     document_id = uuid4()
 
@@ -480,6 +481,11 @@ async def test_shadow_detections_never_enter_production_merge(
         document_id=document_id,
     )
 
+    caplog.set_level(
+        "INFO",
+        logger=service_module.logger.name,
+    )
+
     run = await service.process_job(
         job.id
     )
@@ -514,6 +520,64 @@ async def test_shadow_detections_never_enter_production_merge(
     ] == [
         DetectorSource.CONTEXTUAL_NER.value
     ]
+
+    shadow_log_records = [
+        record
+        for record in caplog.records
+        if record.getMessage()
+        == "custom_contextual_shadow_completed"
+    ]
+
+    assert len(shadow_log_records) == 1
+
+    shadow_log_record = shadow_log_records[0]
+
+    assert shadow_log_record.pages_evaluated == 1
+    assert shadow_log_record.reference_entity_count == 1
+    assert shadow_log_record.shadow_entity_count == 1
+    assert shadow_log_record.exact_overlap_count == 0
+    assert shadow_log_record.exact_boundary_overlap_count == 0
+
+    assert (
+        shadow_log_record.reference_same_type_overlap_count
+        == 0
+    )
+
+    assert shadow_log_record.reference_type_counts == {
+        EntityType.PERSON_NAME.value: 1,
+    }
+
+    assert shadow_log_record.shadow_type_counts == {
+        EntityType.ORGANIZATION.value: 1,
+    }
+
+    assert shadow_log_record.reference_only_count == 1
+    assert shadow_log_record.shadow_only_count == 1
+    assert shadow_log_record.failure_count == 0
+
+    serialized_shadow_log = repr(
+        shadow_log_record.__dict__
+    )
+
+    assert "Alex Morgan" not in serialized_shadow_log
+    assert "Northbridge Bank" not in serialized_shadow_log
+
+    forbidden_extra_keys = {
+        "text",
+        "start",
+        "end",
+        "offset",
+        "offsets",
+        "span",
+        "spans",
+        "candidate",
+        "candidates",
+        "entity_text",
+    }
+
+    assert forbidden_extra_keys.isdisjoint(
+        shadow_log_record.__dict__
+    )
 
 
 @pytest.mark.asyncio

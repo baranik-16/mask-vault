@@ -197,6 +197,10 @@ class StructuredPiiDetectionService:
             shadow_reference_count = 0
             shadow_candidate_count = 0
             shadow_exact_overlap = 0
+            shadow_exact_boundary_overlap = 0
+            shadow_reference_same_type_overlap = 0
+            shadow_reference_type_counts: dict[str, int] = {}
+            shadow_candidate_type_counts: dict[str, int] = {}
             shadow_failures = 0
 
             for page in manifest.pages:
@@ -278,6 +282,54 @@ class StructuredPiiDetectionService:
                         shadow_exact_overlap += len(
                             reference_keys & shadow_keys
                         )
+
+                        reference_spans = {
+                            (start, end)
+                            for _, start, end in reference_keys
+                        }
+                        shadow_spans = {
+                            (start, end)
+                            for _, start, end in shadow_keys
+                        }
+
+                        shadow_exact_boundary_overlap += len(
+                            reference_spans & shadow_spans
+                        )
+
+                        for entity_type, _, _ in reference_keys:
+                            shadow_reference_type_counts[entity_type] = (
+                                shadow_reference_type_counts.get(
+                                    entity_type,
+                                    0,
+                                )
+                                + 1
+                            )
+
+                        for entity_type, _, _ in shadow_keys:
+                            shadow_candidate_type_counts[entity_type] = (
+                                shadow_candidate_type_counts.get(
+                                    entity_type,
+                                    0,
+                                )
+                                + 1
+                            )
+
+                        for (
+                            reference_type,
+                            reference_start,
+                            reference_end,
+                        ) in reference_keys:
+                            if any(
+                                reference_type == shadow_type
+                                and reference_start < shadow_end
+                                and shadow_start < reference_end
+                                for (
+                                    shadow_type,
+                                    shadow_start,
+                                    shadow_end,
+                                ) in shadow_keys
+                            ):
+                                shadow_reference_same_type_overlap += 1
 
                 if (
                     self._contextual_address_enabled
@@ -451,6 +503,22 @@ class StructuredPiiDetectionService:
                         "reference_entity_count": shadow_reference_count,
                         "shadow_entity_count": shadow_candidate_count,
                         "exact_overlap_count": shadow_exact_overlap,
+                        "exact_boundary_overlap_count": (
+                            shadow_exact_boundary_overlap
+                        ),
+                        "reference_same_type_overlap_count": (
+                            shadow_reference_same_type_overlap
+                        ),
+                        "reference_type_counts": dict(
+                            sorted(
+                                shadow_reference_type_counts.items()
+                            )
+                        ),
+                        "shadow_type_counts": dict(
+                            sorted(
+                                shadow_candidate_type_counts.items()
+                            )
+                        ),
                         "reference_only_count": max(
                             0,
                             shadow_reference_count
