@@ -4,7 +4,7 @@ from enum import Enum, StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, ForeignKey, Integer, String
+from sqlalchemy import BigInteger, ForeignKey, Index, Integer, String, text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -36,6 +36,20 @@ class DocumentArtifact(TimestampMixin, Base):
     """
 
     __tablename__ = "document_artifacts"
+
+    __table_args__ = (
+        Index(
+            "uq_document_artifacts_one_sanitized_per_document",
+            "document_id",
+            unique=True,
+            postgresql_where=text(
+                "kind = 'sanitized_document'"
+            ),
+            sqlite_where=text(
+                "kind = 'sanitized_document'"
+            ),
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     document_id: Mapped[UUID] = mapped_column(

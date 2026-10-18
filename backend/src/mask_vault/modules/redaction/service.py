@@ -7,6 +7,7 @@ from logging import getLogger
 from uuid import UUID, uuid4
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -68,6 +69,7 @@ class PermanentRedactionService:
             job_id
         )
         document = job.document
+        document_id = document.id
 
         if document.deleted_at is not None:
             raise AppError(
@@ -77,6 +79,59 @@ class PermanentRedactionService:
                 ),
                 status_code=409,
             )
+
+        existing_artifact = (
+            await self._load_sanitized_artifact(
+                document.id
+            )
+        )
+
+        if existing_artifact is not None:
+            if (
+                job.stage
+                == ProcessingStage.REDACTION
+            ):
+                job.status = ProcessingJobStatus.QUEUED
+                job.stage = ProcessingStage.VERIFICATION
+                job.progress_percent = 95
+                job.failure_code = None
+
+                document.status = DocumentStatus.PROCESSING
+
+                await self._session.commit()
+
+                logger.info(
+                    "permanent_redaction_artifact_reused",
+                    extra={
+                        "document_id": str(
+                            document.id
+                        ),
+                        "job_id": str(
+                            job.id
+                        ),
+                        "artifact_id": str(
+                            existing_artifact.id
+                        ),
+                    },
+                )
+
+            elif (
+                job.stage
+                not in {
+                    ProcessingStage.VERIFICATION,
+                    ProcessingStage.COMPLETE,
+                }
+            ):
+                raise AppError(
+                    code="invalid_redaction_stage",
+                    message=(
+                        "The processing job is not ready "
+                        "for permanent redaction."
+                    ),
+                    status_code=409,
+                )
+
+            return existing_artifact
 
         if (
             job.stage
@@ -244,6 +299,49 @@ class PermanentRedactionService:
                             ),
                         },
                     )
+
+            if isinstance(
+                exc,
+                IntegrityError,
+            ):
+                recovered_artifact: (
+                    DocumentArtifact | None
+                ) = None
+
+                try:
+                    recovered_artifact = (
+                        await self._recover_concurrent_redaction(
+                            job_id=job_id,
+                            document_id=document_id,
+                        )
+                    )
+                except Exception:
+                    logger.exception(
+                        "concurrent_redaction_recovery_failed",
+                        extra={
+                            "job_id": str(
+                                job_id
+                            ),
+                        },
+                    )
+
+                if recovered_artifact is not None:
+                    logger.info(
+                        "concurrent_redaction_artifact_reused",
+                        extra={
+                            "document_id": str(
+                                document_id
+                            ),
+                            "job_id": str(
+                                job_id
+                            ),
+                            "artifact_id": str(
+                                recovered_artifact.id
+                            ),
+                        },
+                    )
+
+                    return recovered_artifact
 
             failure_code = (
                 exc.code
@@ -429,6 +527,68 @@ class PermanentRedactionService:
         )
 
         return job
+
+    async def _recover_concurrent_redaction(
+        self,
+        *,
+        job_id: UUID,
+        document_id: UUID,
+    ) -> DocumentArtifact | None:
+        artifact = await self._load_sanitized_artifact(
+            document_id
+        )
+
+        if artifact is None:
+            return None
+
+        job = await self._load_job(
+            job_id
+        )
+
+        if (
+            job.document.deleted_at is not None
+            or job.status
+            == ProcessingJobStatus.CANCELLED
+        ):
+            return None
+
+        if (
+            job.stage
+            == ProcessingStage.VERIFICATION
+        ):
+            return artifact
+
+        if (
+            job.stage
+            == ProcessingStage.COMPLETE
+            and job.status
+            == ProcessingJobStatus.COMPLETED
+        ):
+            return artifact
+
+        return None
+
+    async def _load_sanitized_artifact(
+        self,
+        document_id: UUID,
+    ) -> DocumentArtifact | None:
+        result = await self._session.execute(
+            select(
+                DocumentArtifact
+            )
+            .where(
+                DocumentArtifact.document_id
+                == document_id,
+                DocumentArtifact.kind
+                == ArtifactKind.SANITIZED_DOCUMENT,
+            )
+            .order_by(
+                DocumentArtifact.created_at.desc()
+            )
+            .limit(1)
+        )
+
+        return result.scalar_one_or_none()
 
     async def _load_latest_review(
         self,

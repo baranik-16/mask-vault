@@ -76,7 +76,10 @@ from mask_vault.modules.document_intelligence.vision.signature_detector import (
     SignatureDetector,
 )
 from mask_vault.modules.ingestion.dependencies import get_document_storage
-from mask_vault.modules.ingestion.types import ProcessingStage
+from mask_vault.modules.ingestion.types import (
+    ProcessingJobStatus,
+    ProcessingStage,
+)
 from mask_vault.modules.policy.evaluator import PurposePolicyEvaluator
 from mask_vault.modules.policy.service import PurposePolicyService
 from mask_vault.modules.redaction.engine import PermanentRedactionEngine
@@ -93,22 +96,66 @@ async def process_document_job(
     """Run document extraction, detection, and purpose-aware policy evaluation."""
 
     async with SessionFactory() as session:
-        settings = get_settings()
-        storage = get_document_storage()
-
         job = await session.get(
             ProcessingJob,
             job_id,
         )
 
+        if job is None:
+            logger.warning(
+                "document_processing_job_missing",
+                extra={
+                    "job_id": str(
+                        job_id
+                    ),
+                },
+            )
+            return
+
         if (
-            job is not None
-            and job.stage
+            job.status
+            in {
+                ProcessingJobStatus.COMPLETED,
+                ProcessingJobStatus.CANCELLED,
+            }
+            or job.stage
+            == ProcessingStage.COMPLETE
+        ):
+            logger.info(
+                "document_processing_terminal_noop",
+                extra={
+                    "job_id": str(
+                        job_id
+                    ),
+                    "status": job.status.value,
+                    "stage": job.stage.value,
+                },
+            )
+            return
+
+        if (
+            job.stage
+            == ProcessingStage.HUMAN_REVIEW
+        ):
+            logger.info(
+                "document_processing_awaiting_review",
+                extra={
+                    "job_id": str(
+                        job_id
+                    ),
+                },
+            )
+            return
+
+        if (
+            job.stage
             in {
                 ProcessingStage.REDACTION,
                 ProcessingStage.VERIFICATION,
             }
         ):
+            storage = get_document_storage()
+
             try:
                 if (
                     job.stage
@@ -140,11 +187,16 @@ async def process_document_job(
                 logger.exception(
                     "document_post_review_task_failed",
                     extra={
-                        "job_id": str(job_id),
+                        "job_id": str(
+                            job_id
+                        ),
                     },
                 )
 
             return
+
+        settings = get_settings()
+        storage = get_document_storage()
 
         preprocessing = DocumentPreprocessingService(
             session=session,
