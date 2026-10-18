@@ -76,6 +76,7 @@ from mask_vault.modules.ingestion.types import (
     SharingPurpose,
 )
 from mask_vault.modules.ingestion.validator import DocumentUploadValidator
+from mask_vault.modules.output.service import SanitizedOutputService
 from mask_vault.modules.policy.evaluator import PurposePolicyEvaluator
 from mask_vault.modules.policy.service import PurposePolicyService
 from mask_vault.modules.review.service import (
@@ -233,6 +234,50 @@ async def delete_document(
         id=document.id,
         status=document.status,
         deleted_at=document.deleted_at,
+    )
+
+
+
+@router.get(
+    "/{document_id}/sanitized",
+    response_class=Response,
+)
+async def download_sanitized_document(
+    document_id: UUID,
+    session: Annotated[
+        AsyncSession,
+        Depends(get_database_session),
+    ],
+    storage: Annotated[
+        DocumentStorage,
+        Depends(get_document_storage),
+    ],
+) -> Response:
+    """Download only independently verified sanitized document output."""
+
+    output = await SanitizedOutputService(
+        session=session,
+        storage=storage,
+    ).load(
+        document_id
+    )
+
+    return Response(
+        content=output.content,
+        media_type=output.media_type,
+        headers={
+            "Content-Disposition": (
+                'attachment; filename="'
+                f'{output.filename}"'
+            ),
+            "Cache-Control": (
+                "no-store, no-cache, must-revalidate, "
+                "max-age=0"
+            ),
+            "Pragma": "no-cache",
+            "X-Content-Type-Options": "nosniff",
+            "ETag": f'"{output.sha256_hex}"',
+        },
     )
 
 
