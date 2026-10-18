@@ -220,7 +220,7 @@ def _build_service(
     *,
     session: _FakeSession,
     storage: _FakeStorage,
-    reference_detector: object,
+    primary_detector: object,
     shadow_detector: object | None,
     shadow_enabled: bool,
 ) -> StructuredPiiDetectionService:
@@ -233,7 +233,7 @@ def _build_service(
         presidio_detector=None,
         presidio_enabled=False,
         contextual_ner_detector=(  # type: ignore[arg-type]
-            reference_detector
+            primary_detector
         ),
         contextual_ner_enabled=True,
         contextual_ner_shadow_detector=(  # type: ignore[arg-type]
@@ -312,7 +312,7 @@ async def test_disabled_shadow_detector_is_not_called(
         manifest
     )
 
-    reference = _StaticDetector(
+    primary = _StaticDetector(
         [
             _candidate(
                 entity_type=(
@@ -370,7 +370,7 @@ async def test_disabled_shadow_detector_is_not_called(
     service = _build_service(
         session=session,
         storage=storage,
-        reference_detector=reference,
+        primary_detector=primary,
         shadow_detector=shadow,
         shadow_enabled=False,
     )
@@ -409,7 +409,7 @@ async def test_shadow_detections_never_enter_production_merge(
         manifest
     )
 
-    reference_candidate = _candidate(
+    primary_candidate = _candidate(
         entity_type=(
             EntityType.PERSON_NAME
         ),
@@ -433,9 +433,9 @@ async def test_shadow_detections_never_enter_production_merge(
         ),
     )
 
-    reference = _StaticDetector(
+    primary = _StaticDetector(
         [
-            reference_candidate
+            primary_candidate
         ]
     )
 
@@ -471,7 +471,7 @@ async def test_shadow_detections_never_enter_production_merge(
     service = _build_service(
         session=session,
         storage=storage,
-        reference_detector=reference,
+        primary_detector=primary,
         shadow_detector=shadow,
         shadow_enabled=True,
     )
@@ -490,13 +490,13 @@ async def test_shadow_detections_never_enter_production_merge(
         job.id
     )
 
-    assert reference.calls == 1
+    assert primary.calls == 1
     assert shadow.calls == 1
 
     assert run.entity_count == 1
 
     assert merged == [
-        reference_candidate
+        primary_candidate
     ]
 
     assert all(
@@ -533,17 +533,17 @@ async def test_shadow_detections_never_enter_production_merge(
     shadow_log_record = shadow_log_records[0]
 
     assert shadow_log_record.pages_evaluated == 1
-    assert shadow_log_record.reference_entity_count == 1
+    assert shadow_log_record.primary_entity_count == 1
     assert shadow_log_record.shadow_entity_count == 1
     assert shadow_log_record.exact_overlap_count == 0
     assert shadow_log_record.exact_boundary_overlap_count == 0
 
     assert (
-        shadow_log_record.reference_same_type_overlap_count
+        shadow_log_record.primary_same_type_overlap_count
         == 0
     )
 
-    assert shadow_log_record.reference_type_counts == {
+    assert shadow_log_record.primary_type_counts == {
         EntityType.PERSON_NAME.value: 1,
     }
 
@@ -551,7 +551,7 @@ async def test_shadow_detections_never_enter_production_merge(
         EntityType.ORGANIZATION.value: 1,
     }
 
-    assert shadow_log_record.reference_only_count == 1
+    assert shadow_log_record.primary_only_count == 1
     assert shadow_log_record.shadow_only_count == 1
     assert shadow_log_record.failure_count == 0
 
@@ -595,7 +595,7 @@ async def test_shadow_inference_failure_is_fail_open(
         manifest
     )
 
-    reference_candidate = _candidate(
+    primary_candidate = _candidate(
         entity_type=(
             EntityType.PERSON_NAME
         ),
@@ -607,9 +607,9 @@ async def test_shadow_inference_failure_is_fail_open(
         ),
     )
 
-    reference = _StaticDetector(
+    primary = _StaticDetector(
         [
-            reference_candidate
+            primary_candidate
         ]
     )
 
@@ -641,7 +641,7 @@ async def test_shadow_inference_failure_is_fail_open(
     service = _build_service(
         session=session,
         storage=storage,
-        reference_detector=reference,
+        primary_detector=primary,
         shadow_detector=shadow,
         shadow_enabled=True,
     )
@@ -660,7 +660,7 @@ async def test_shadow_inference_failure_is_fail_open(
     assert run.entity_count == 1
 
     assert merged == [
-        reference_candidate
+        primary_candidate
     ]
 
     assert (

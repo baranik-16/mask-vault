@@ -194,12 +194,12 @@ class StructuredPiiDetectionService:
             candidates: list[DetectionCandidate] = []
 
             shadow_pages_evaluated = 0
-            shadow_reference_count = 0
+            shadow_primary_count = 0
             shadow_candidate_count = 0
             shadow_exact_overlap = 0
             shadow_exact_boundary_overlap = 0
-            shadow_reference_same_type_overlap = 0
-            shadow_reference_type_counts: dict[str, int] = {}
+            shadow_primary_same_type_overlap = 0
+            shadow_primary_type_counts: dict[str, int] = {}
             shadow_candidate_type_counts: dict[str, int] = {}
             shadow_failures = 0
 
@@ -254,7 +254,7 @@ class StructuredPiiDetectionService:
                         )
 
                     else:
-                        reference_keys = {
+                        primary_keys = {
                             (
                                 item.entity_type.value,
                                 item.start,
@@ -273,19 +273,19 @@ class StructuredPiiDetectionService:
                         }
 
                         shadow_pages_evaluated += 1
-                        shadow_reference_count += len(
-                            reference_keys
+                        shadow_primary_count += len(
+                            primary_keys
                         )
                         shadow_candidate_count += len(
                             shadow_keys
                         )
                         shadow_exact_overlap += len(
-                            reference_keys & shadow_keys
+                            primary_keys & shadow_keys
                         )
 
-                        reference_spans = {
+                        primary_spans = {
                             (start, end)
-                            for _, start, end in reference_keys
+                            for _, start, end in primary_keys
                         }
                         shadow_spans = {
                             (start, end)
@@ -293,12 +293,12 @@ class StructuredPiiDetectionService:
                         }
 
                         shadow_exact_boundary_overlap += len(
-                            reference_spans & shadow_spans
+                            primary_spans & shadow_spans
                         )
 
-                        for entity_type, _, _ in reference_keys:
-                            shadow_reference_type_counts[entity_type] = (
-                                shadow_reference_type_counts.get(
+                        for entity_type, _, _ in primary_keys:
+                            shadow_primary_type_counts[entity_type] = (
+                                shadow_primary_type_counts.get(
                                     entity_type,
                                     0,
                                 )
@@ -315,21 +315,21 @@ class StructuredPiiDetectionService:
                             )
 
                         for (
-                            reference_type,
-                            reference_start,
-                            reference_end,
-                        ) in reference_keys:
+                            primary_type,
+                            primary_start,
+                            primary_end,
+                        ) in primary_keys:
                             if any(
-                                reference_type == shadow_type
-                                and reference_start < shadow_end
-                                and shadow_start < reference_end
+                                primary_type == shadow_type
+                                and primary_start < shadow_end
+                                and shadow_start < primary_end
                                 for (
                                     shadow_type,
                                     shadow_start,
                                     shadow_end,
                                 ) in shadow_keys
                             ):
-                                shadow_reference_same_type_overlap += 1
+                                shadow_primary_same_type_overlap += 1
 
                 if (
                     self._contextual_address_enabled
@@ -500,18 +500,18 @@ class StructuredPiiDetectionService:
                         "document_id": str(document.id),
                         "job_id": str(job.id),
                         "pages_evaluated": shadow_pages_evaluated,
-                        "reference_entity_count": shadow_reference_count,
+                        "primary_entity_count": shadow_primary_count,
                         "shadow_entity_count": shadow_candidate_count,
                         "exact_overlap_count": shadow_exact_overlap,
                         "exact_boundary_overlap_count": (
                             shadow_exact_boundary_overlap
                         ),
-                        "reference_same_type_overlap_count": (
-                            shadow_reference_same_type_overlap
+                        "primary_same_type_overlap_count": (
+                            shadow_primary_same_type_overlap
                         ),
-                        "reference_type_counts": dict(
+                        "primary_type_counts": dict(
                             sorted(
-                                shadow_reference_type_counts.items()
+                                shadow_primary_type_counts.items()
                             )
                         ),
                         "shadow_type_counts": dict(
@@ -519,9 +519,9 @@ class StructuredPiiDetectionService:
                                 shadow_candidate_type_counts.items()
                             )
                         ),
-                        "reference_only_count": max(
+                        "primary_only_count": max(
                             0,
-                            shadow_reference_count
+                            shadow_primary_count
                             - shadow_exact_overlap,
                         ),
                         "shadow_only_count": max(
