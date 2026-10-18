@@ -6,7 +6,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -48,6 +48,10 @@ class Settings(BaseSettings):
     runtime_storage_path: Path = Path("../runtime/storage")
 
     storage_encryption_key: str = ""
+
+    # Static API credential used to protect sensitive document operations.
+    # Loaded only from configuration/environment and redacted by SecretStr.
+    api_bearer_token: SecretStr | None = None
 
     max_upload_bytes: int = Field(
         default=25 * 1024 * 1024,

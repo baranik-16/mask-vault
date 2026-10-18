@@ -1,10 +1,10 @@
 """Mask-Vault FastAPI application entry point."""
 
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from logging import getLogger
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from mask_vault import __version__
@@ -12,6 +12,7 @@ from mask_vault.api.errors import app_error_handler
 from mask_vault.api.router import router as api_router
 from mask_vault.core.config import get_settings
 from mask_vault.core.exceptions import AppError
+from mask_vault.core.http_security import apply_security_headers
 from mask_vault.core.logging import configure_logging
 from mask_vault.infrastructure.cache import close_redis
 from mask_vault.infrastructure.database import dispose_database
@@ -55,6 +56,27 @@ def create_application() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     )
+    @app.middleware("http")
+    async def security_headers_middleware(
+        request: Request,
+        call_next: Callable[
+            [Request],
+            Awaitable[Response],
+        ],
+    ) -> Response:
+        response = await call_next(
+            request
+        )
+
+        apply_security_headers(
+            response,
+            request_path=request.url.path,
+            api_prefix=settings.api_v1_prefix,
+            production=settings.is_production,
+        )
+
+        return response
+
     app.add_exception_handler(AppError, app_error_handler)
     app.include_router(api_router)
     return app
