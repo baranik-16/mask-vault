@@ -21,6 +21,7 @@ class ArtifactKind(StrEnum):
     PAGE_RENDER = "page_render"
     DETECTION_MANIFEST = "detection_manifest"
     VISUAL_DETECTION_MANIFEST = "visual_detection_manifest"
+    SANITIZED_DOCUMENT = "sanitized_document"
 
 
 def _enum_values(enum_class: type[Enum]) -> list[str]:

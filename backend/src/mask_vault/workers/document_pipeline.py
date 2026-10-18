@@ -8,6 +8,7 @@ from uuid import UUID
 
 from mask_vault.core.config import get_settings
 from mask_vault.infrastructure.database import SessionFactory
+from mask_vault.models.job import ProcessingJob
 from mask_vault.modules.document_intelligence.extraction.dependencies import (
     get_image_page_normalizer,
     get_pdf_coordinate_extractor,
@@ -75,8 +76,11 @@ from mask_vault.modules.document_intelligence.vision.signature_detector import (
     SignatureDetector,
 )
 from mask_vault.modules.ingestion.dependencies import get_document_storage
+from mask_vault.modules.ingestion.types import ProcessingStage
 from mask_vault.modules.policy.evaluator import PurposePolicyEvaluator
 from mask_vault.modules.policy.service import PurposePolicyService
+from mask_vault.modules.redaction.engine import PermanentRedactionEngine
+from mask_vault.modules.redaction.service import PermanentRedactionService
 
 logger = getLogger(__name__)
 
@@ -89,6 +93,37 @@ async def process_document_job(
     async with SessionFactory() as session:
         settings = get_settings()
         storage = get_document_storage()
+
+        job = await session.get(
+            ProcessingJob,
+            job_id,
+        )
+
+        if (
+            job is not None
+            and job.stage
+            == ProcessingStage.REDACTION
+        ):
+            try:
+                redaction = PermanentRedactionService(
+                    session=session,
+                    storage=storage,
+                    engine=PermanentRedactionEngine(),
+                )
+
+                await redaction.process_job(
+                    job_id
+                )
+
+            except Exception:
+                logger.exception(
+                    "document_redaction_task_failed",
+                    extra={
+                        "job_id": str(job_id),
+                    },
+                )
+
+            return
 
         preprocessing = DocumentPreprocessingService(
             session=session,

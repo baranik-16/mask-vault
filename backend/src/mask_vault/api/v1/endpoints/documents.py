@@ -15,11 +15,13 @@ from fastapi import (
     UploadFile,
     status,
 )
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mask_vault.core.config import get_settings
 from mask_vault.infrastructure.database import get_database_session
 from mask_vault.models.document import Document
+from mask_vault.models.job import ProcessingJob
 from mask_vault.modules.document_intelligence.extraction.dependencies import (
     get_image_page_normalizer,
     get_pdf_coordinate_extractor,
@@ -67,7 +69,12 @@ from mask_vault.modules.ingestion.dependencies import (
 )
 from mask_vault.modules.ingestion.service import DocumentIngestionService
 from mask_vault.modules.ingestion.storage import DocumentStorage
-from mask_vault.modules.ingestion.types import DocumentType, SharingPurpose
+from mask_vault.modules.ingestion.types import (
+    DocumentType,
+    ProcessingJobStatus,
+    ProcessingStage,
+    SharingPurpose,
+)
 from mask_vault.modules.ingestion.validator import DocumentUploadValidator
 from mask_vault.modules.policy.evaluator import PurposePolicyEvaluator
 from mask_vault.modules.policy.service import PurposePolicyService
@@ -428,6 +435,7 @@ async def get_document_review(
 async def submit_document_review(
     document_id: UUID,
     submission: ReviewSubmission,
+    background_tasks: BackgroundTasks,
     session: Annotated[
         AsyncSession,
         Depends(get_database_session),
@@ -454,6 +462,38 @@ async def submit_document_review(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         ) from exc
+
+    redaction_job_id = await session.scalar(
+        select(
+            ProcessingJob.id
+        )
+        .where(
+            ProcessingJob.document_id
+            == document_id,
+            ProcessingJob.status
+            == ProcessingJobStatus.QUEUED,
+            ProcessingJob.stage
+            == ProcessingStage.REDACTION,
+        )
+        .order_by(
+            ProcessingJob.created_at.desc()
+        )
+        .limit(1)
+    )
+
+    if redaction_job_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=(
+                "Human review completed, but the "
+                "redaction job could not be queued."
+            ),
+        )
+
+    background_tasks.add_task(
+        process_document_job,
+        redaction_job_id,
+    )
 
     return HumanReviewRunResponse.model_validate(
         review,
