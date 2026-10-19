@@ -36,6 +36,26 @@ const documentTypes: Array<{
     value: "academic_certificate",
     label: "Academic certificate",
   },
+  {
+    value: "aadhaar_card",
+    label: "Aadhaar card",
+  },
+  {
+    value: "pan_card",
+    label: "PAN card",
+  },
+  {
+    value: "driving_licence",
+    label: "Driving licence",
+  },
+  {
+    value: "passport",
+    label: "Passport",
+  },
+  {
+    value: "utility_bill",
+    label: "Utility bill",
+  },
 ];
 
 const sharingPurposes: Array<{
@@ -53,6 +73,26 @@ const sharingPurposes: Array<{
   {
     value: "academic_verification",
     label: "Academic verification",
+  },
+  {
+    value: "identity_verification",
+    label: "Identity verification",
+  },
+  {
+    value: "kyc_verification",
+    label: "KYC verification",
+  },
+  {
+    value: "age_verification",
+    label: "Age verification",
+  },
+  {
+    value: "employment_verification",
+    label: "Employment verification",
+  },
+  {
+    value: "loan_application",
+    label: "Loan / credit application",
   },
 ];
 

@@ -1,8 +1,22 @@
-export type DocumentType = "bank_statement" | "payslip" | "academic_certificate";
+export type DocumentType =
+  | "bank_statement"
+  | "payslip"
+  | "academic_certificate"
+  | "aadhaar_card"
+  | "pan_card"
+  | "driving_licence"
+  | "passport"
+  | "utility_bill";
+
 export type SharingPurpose =
   | "proof_of_address"
   | "proof_of_income"
-  | "academic_verification";
+  | "academic_verification"
+  | "identity_verification"
+  | "kyc_verification"
+  | "age_verification"
+  | "employment_verification"
+  | "loan_application";
 
 export type DocumentStatus =
   | "queued"

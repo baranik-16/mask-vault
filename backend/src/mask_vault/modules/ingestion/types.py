@@ -7,12 +7,22 @@ class DocumentType(StrEnum):
     BANK_STATEMENT = "bank_statement"
     PAYSLIP = "payslip"
     ACADEMIC_CERTIFICATE = "academic_certificate"
+    AADHAAR_CARD = "aadhaar_card"
+    PAN_CARD = "pan_card"
+    DRIVING_LICENCE = "driving_licence"
+    PASSPORT = "passport"
+    UTILITY_BILL = "utility_bill"
 
 
 class SharingPurpose(StrEnum):
     PROOF_OF_ADDRESS = "proof_of_address"
     PROOF_OF_INCOME = "proof_of_income"
     ACADEMIC_VERIFICATION = "academic_verification"
+    IDENTITY_VERIFICATION = "identity_verification"
+    KYC_VERIFICATION = "kyc_verification"
+    AGE_VERIFICATION = "age_verification"
+    EMPLOYMENT_VERIFICATION = "employment_verification"
+    LOAN_APPLICATION = "loan_application"
 
 
 class DocumentStatus(StrEnum):
