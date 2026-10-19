@@ -1,4 +1,4 @@
-"""Local signature-region detection using conservative stroke analysis."""
+﻿"""Local signature-region detection using conservative stroke analysis."""
 
 from __future__ import annotations
 
@@ -18,6 +18,15 @@ from mask_vault.modules.document_intelligence.vision.types import (
 class SignatureDetector:
     """Detect likely handwritten signature regions in document page images."""
 
+    # Ordinary printed text rows on full-page documents are usually much
+    # shorter than a handwritten signature region. These page-relative
+    # thresholds prevent small words/text lines from being promoted to
+    # signature candidates.
+    _MIN_WIDTH_RATIO = 0.10
+    _MIN_HEIGHT_RATIO = 0.025
+    _MAX_WIDTH_RATIO = 0.70
+    _MAX_HEIGHT_RATIO = 0.20
+
     def detect(
         self,
         image: np.ndarray,
@@ -27,9 +36,9 @@ class SignatureDetector:
         if image.size == 0:
             return []
 
-        height, width = image.shape[:2]
+        image_height, image_width = image.shape[:2]
 
-        if height <= 0 or width <= 0:
+        if image_height <= 0 or image_width <= 0:
             return []
 
         grayscale = self._to_grayscale(image)
@@ -41,6 +50,9 @@ class SignatureDetector:
             cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU,
         )[1]
 
+        # Close nearby handwriting strokes into candidate regions.
+        # The kernel remains deliberately small so separate printed
+        # words are not aggressively merged into one large candidate.
         kernel = cv2.getStructuringElement(
             cv2.MORPH_RECT,
             (9, 3),
@@ -72,8 +84,8 @@ class SignatureDetector:
                 y=y,
                 width=region_width,
                 height=region_height,
-                image_width=width,
-                image_height=height,
+                image_width=image_width,
+                image_height=image_height,
             ):
                 continue
 
@@ -86,8 +98,8 @@ class SignatureDetector:
                         y=y,
                         width=region_width,
                         height=region_height,
-                        image_width=width,
-                        image_height=height,
+                        image_width=image_width,
+                        image_height=image_height,
                     ),
                     confidence=0.75,
                     source=VisualDetectorSource.OPENCV_SIGNATURE,
@@ -108,8 +120,9 @@ class SignatureDetector:
             cv2.COLOR_RGB2GRAY,
         )
 
-    @staticmethod
+    @classmethod
     def _looks_like_signature(
+        cls,
         *,
         binary: np.ndarray,
         x: int,
@@ -119,13 +132,26 @@ class SignatureDetector:
         image_width: int,
         image_height: int,
     ) -> bool:
-        if width < 40 or height < 8:
+        # Absolute thresholds still protect very small test images.
+        minimum_width = max(
+            40,
+            round(image_width * cls._MIN_WIDTH_RATIO),
+        )
+        minimum_height = max(
+            8,
+            round(image_height * cls._MIN_HEIGHT_RATIO),
+        )
+
+        if width < minimum_width:
             return False
 
-        if height > image_height * 0.20:
+        if height < minimum_height:
             return False
 
-        if width > image_width * 0.70:
+        if height > image_height * cls._MAX_HEIGHT_RATIO:
+            return False
+
+        if width > image_width * cls._MAX_WIDTH_RATIO:
             return False
 
         aspect_ratio = width / max(height, 1)
@@ -138,7 +164,7 @@ class SignatureDetector:
 
         area_ratio = region_area / max(image_area, 1)
 
-        if not 0.0005 <= area_ratio <= 0.08:
+        if not 0.001 <= area_ratio <= 0.08:
             return False
 
         region = binary[
@@ -149,11 +175,85 @@ class SignatureDetector:
         if region.size == 0:
             return False
 
-        ink_density = float(
-            np.count_nonzero(region)
-        ) / float(region.size)
+        ink_pixels = int(np.count_nonzero(region))
+        ink_density = ink_pixels / float(region.size)
 
-        return 0.03 <= ink_density <= 0.50
+        if not 0.03 <= ink_density <= 0.50:
+            return False
+
+        # Printed text normally consists of several similarly-sized
+        # connected components aligned along one baseline. Handwritten
+        # signatures tend to contain fewer, more irregular connected
+        # strokes. Use that distinction as an additional rejection
+        # criterion rather than relying on aspect ratio alone.
+        component_count, _, stats, _ = (
+            cv2.connectedComponentsWithStats(
+                region,
+                connectivity=8,
+            )
+        )
+
+        if component_count <= 1:
+            return False
+
+        component_stats = stats[1:]
+
+        area_floor = max(
+            3,
+            round(region_area * 0.002),
+        )
+
+        significant = component_stats[
+            component_stats[:, cv2.CC_STAT_AREA] >= area_floor
+        ]
+
+        significant_count = len(significant)
+
+        if significant_count == 0:
+            return False
+
+        # Dense printed text rows often contain many separate glyph
+        # components. A region with this many components is much more
+        # likely to be text than a signature.
+        if significant_count > 24:
+            return False
+
+        if significant_count >= 4:
+            component_heights = significant[
+                :, cv2.CC_STAT_HEIGHT
+            ].astype(float)
+
+            component_bottoms = (
+                significant[:, cv2.CC_STAT_TOP]
+                + significant[:, cv2.CC_STAT_HEIGHT]
+            ).astype(float)
+
+            mean_height = max(
+                float(np.mean(component_heights)),
+                1.0,
+            )
+
+            height_variation = float(
+                np.std(component_heights) / mean_height
+            )
+
+            baseline_spread = float(
+                (
+                    np.max(component_bottoms)
+                    - np.min(component_bottoms)
+                )
+                / max(height, 1)
+            )
+
+            # Similar glyph height + common baseline is characteristic
+            # of typeset text. Reject it as a signature candidate.
+            if (
+                height_variation <= 0.30
+                and baseline_spread <= 0.25
+            ):
+                return False
+
+        return True
 
     @staticmethod
     def _normalized_bbox(

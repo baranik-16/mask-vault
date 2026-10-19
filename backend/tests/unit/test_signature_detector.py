@@ -1,4 +1,4 @@
-"""Tests for local signature-region detection."""
+﻿"""Tests for local signature-region detection."""
 
 from __future__ import annotations
 
@@ -60,6 +60,67 @@ def test_detect_finds_signature_like_strokes() -> None:
     assert 0.0 <= detection.bbox.x0 < detection.bbox.x1 <= 1.0
     assert 0.0 <= detection.bbox.y0 < detection.bbox.y1 <= 1.0
     assert detection.confidence == 0.75
+
+
+def test_detect_ignores_regular_printed_document_text() -> None:
+    detector = SignatureDetector()
+
+    image = np.full(
+        (600, 900, 3),
+        255,
+        dtype=np.uint8,
+    )
+
+    lines = [
+        "ACCOUNT HOLDER BARANI KUMAR",
+        "ACCOUNT NUMBER 12345678",
+        "SORT CODE 12-34-56",
+        "STATEMENT DATE 18 OCT 2026",
+    ]
+
+    for index, text in enumerate(lines):
+        cv2.putText(
+            image,
+            text,
+            (60, 100 + index * 90),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.9,
+            (0, 0, 0),
+            2,
+            cv2.LINE_AA,
+        )
+
+    assert detector.detect(
+        image,
+        page_number=1,
+    ) == []
+
+
+def test_detect_ignores_small_text_like_regions() -> None:
+    detector = SignatureDetector()
+
+    image = np.full(
+        (1000, 800, 3),
+        255,
+        dtype=np.uint8,
+    )
+
+    for index in range(10):
+        cv2.putText(
+            image,
+            f"Transaction row {index + 1:02d}  125.00",
+            (80, 100 + index * 65),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.55,
+            (0, 0, 0),
+            1,
+            cv2.LINE_AA,
+        )
+
+    assert detector.detect(
+        image,
+        page_number=1,
+    ) == []
 
 
 def test_detect_returns_empty_for_blank_page() -> None:
