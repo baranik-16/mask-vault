@@ -47,7 +47,7 @@ from mask_vault.modules.ingestion.types import (
 
 logger = getLogger(__name__)
 
-_DETECTOR_VERSION = "local-visual-detection-v5"
+_DETECTOR_VERSION = "local-visual-detection-v6"
 
 
 class VisualSensitiveContentDetectionService:
@@ -132,6 +132,11 @@ class VisualSensitiveContentDetectionService:
                     qr_detections = detect_qr_fallback(
                         grayscale,
                         page_number=page_number,
+                        document_type=getattr(
+                            document,
+                            "document_type",
+                            None,
+                        ),
                     )
 
                 detections.extend(qr_detections)

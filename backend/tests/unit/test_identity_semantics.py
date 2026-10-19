@@ -1,4 +1,4 @@
-"""Tests for document-aware identity-card semantic reconciliation."""
+"""Tests for PAN document-field semantic reconciliation."""
 
 from __future__ import annotations
 
@@ -13,167 +13,289 @@ from mask_vault.modules.document_intelligence.extraction.types import (
 from mask_vault.modules.document_intelligence.pii.identity_semantics import (
     reconcile_identity_document_candidates,
 )
+from mask_vault.modules.document_intelligence.pii.text_index import (
+    PageTextIndex,
+)
 from mask_vault.modules.document_intelligence.pii.types import (
     DetectionCandidate,
     DetectorSource,
     EntityType,
 )
 
-_TEXT = (
-    "Name\n"
-    "Priya Raman\n"
-    "Father's Name\n"
-    "Ravi Raman\n"
-    "Date of Birth\n"
-    "01/02/2000\n"
-    "Income Tax Department\n"
-    "Chennai\n"
-)
+
+def _span(
+    text: str,
+    *,
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+) -> ExtractedTextSpan:
+    return ExtractedTextSpan(
+        text=text,
+        bbox=NormalizedBoundingBox(
+            x0=x0,
+            y0=y0,
+            x1=x1,
+            y1=y1,
+        ),
+        confidence=0.99,
+        source=TextSource.OCR,
+        granularity=(TextGranularity.LINE),
+    )
 
 
 def _page() -> PageExtraction:
     return PageExtraction(
         page_number=1,
         width=1000,
-        height=700,
+        height=1400,
         source_coordinate_unit="pixels",
-        content_kind=PageContentKind.IMAGE_ONLY,
+        content_kind=(PageContentKind.IMAGE_ONLY),
         image_coverage_ratio=1.0,
         text_spans=[
-            ExtractedTextSpan(
-                text=_TEXT,
-                bbox=NormalizedBoundingBox(
-                    x0=0.05,
-                    y0=0.05,
-                    x1=0.95,
-                    y1=0.90,
-                ),
-                confidence=0.99,
-                source=TextSource.OCR,
-                granularity=TextGranularity.LINE,
-            )
+            _span(
+                "INCOME TAX DEPARTMENT",
+                x0=0.10,
+                y0=0.06,
+                x1=0.40,
+                y1=0.09,
+            ),
+            _span(
+                "Name",
+                x0=0.10,
+                y0=0.20,
+                x1=0.20,
+                y1=0.23,
+            ),
+            _span(
+                "Priya Raman",
+                x0=0.38,
+                y0=0.20,
+                x1=0.55,
+                y1=0.23,
+            ),
+            _span(
+                "Father's Name",
+                x0=0.10,
+                y0=0.26,
+                x1=0.28,
+                y1=0.29,
+            ),
+            _span(
+                "Ravi Raman",
+                x0=0.38,
+                y0=0.26,
+                x1=0.55,
+                y1=0.29,
+            ),
+            _span(
+                "Date of Birth",
+                x0=0.10,
+                y0=0.32,
+                x1=0.25,
+                y1=0.35,
+            ),
+            _span(
+                "01/02/2000",
+                x0=0.38,
+                y0=0.32,
+                x1=0.50,
+                y1=0.35,
+            ),
+            _span(
+                "Permanent Account Number",
+                x0=0.10,
+                y0=0.38,
+                x1=0.32,
+                y1=0.41,
+            ),
+            _span(
+                "ABCPD1234E",
+                x0=0.38,
+                y0=0.38,
+                x1=0.52,
+                y1=0.41,
+            ),
+            _span(
+                "Government instructions",
+                x0=0.10,
+                y0=0.65,
+                x1=0.45,
+                y1=0.68,
+            ),
         ],
         render_required=True,
     )
 
 
 def _candidate(
+    page: PageExtraction,
     *,
     entity_type: EntityType,
-    value: str,
+    text: str,
     confidence: float = 0.75,
-    source: DetectorSource = DetectorSource.CONTEXTUAL_NER,
+    source: DetectorSource = (DetectorSource.CONTEXTUAL_NER),
 ) -> DetectionCandidate:
-    start = _TEXT.index(value)
+    index = PageTextIndex.from_page(page)
+
+    start = index.text.index(text)
+
+    end = start + len(text)
+
+    bbox = index.bbox_for_range(
+        start,
+        end,
+    )
+
+    assert bbox is not None
 
     return DetectionCandidate(
         entity_type=entity_type,
         page_number=1,
-        text=value,
+        text=text,
         start=start,
-        end=start + len(value),
-        bbox=NormalizedBoundingBox(
-            x0=0.20,
-            y0=0.20,
-            x1=0.50,
-            y1=0.25,
-        ),
+        end=end,
+        bbox=bbox,
         confidence=confidence,
         sources=[source],
     )
 
 
-def test_pan_semantics_labels_primary_and_secondary_names() -> None:
+def test_pan_resolves_holder_and_parent_from_field_geometry() -> None:
+    page = _page()
+
     result = reconcile_identity_document_candidates(
         document_type="pan_card",
-        pages=[_page()],
-        candidates=[
-            _candidate(
-                entity_type=EntityType.PERSON_NAME,
-                value="Priya Raman",
-            ),
-            _candidate(
-                entity_type=EntityType.PERSON_NAME,
-                value="Ravi Raman",
-            ),
-        ],
+        pages=[page],
+        candidates=[],
     )
 
-    assert [item.entity_type for item in result] == [
+    people = [
+        item
+        for item in result
+        if item.entity_type
+        in {
+            EntityType.PERSON_NAME,
+            EntityType.SECONDARY_PERSON_NAME,
+        }
+    ]
+
+    assert len(people) == 2
+
+    assert [item.entity_type for item in people] == [
         EntityType.PERSON_NAME,
         EntityType.SECONDARY_PERSON_NAME,
     ]
 
-    assert all(DetectorSource.DOCUMENT_SEMANTIC in item.sources for item in result)
+    assert all(item.sources == [DetectorSource.DOCUMENT_SEMANTIC] for item in people)
 
 
-def test_pan_semantics_removes_generic_date_noise_when_dob_exists() -> None:
-    dob = _candidate(
-        entity_type=EntityType.DATE_OF_BIRTH,
-        value="01/02/2000",
-        confidence=0.97,
-        source=DetectorSource.STRUCTURED_PATTERN,
+def test_pan_drops_weak_false_person_regions_when_fields_are_resolved() -> None:
+    page = _page()
+
+    false_header = _candidate(
+        page,
+        entity_type=(EntityType.PERSON_NAME),
+        text="INCOME TAX DEPARTMENT",
     )
 
-    generic_date = dob.model_copy(
+    false_instruction = _candidate(
+        page,
+        entity_type=(EntityType.PERSON_NAME),
+        text="Government instructions",
+    )
+
+    result = reconcile_identity_document_candidates(
+        document_type="pan_card",
+        pages=[page],
+        candidates=[
+            false_header,
+            false_instruction,
+        ],
+    )
+
+    people = [
+        item
+        for item in result
+        if item.entity_type
+        in {
+            EntityType.PERSON_NAME,
+            EntityType.SECONDARY_PERSON_NAME,
+        }
+    ]
+
+    assert len(people) == 2
+
+    assert all(DetectorSource.DOCUMENT_SEMANTIC in item.sources for item in people)
+
+
+def test_pan_removes_generic_date_org_and_location_noise() -> None:
+    page = _page()
+
+    dob = _candidate(
+        page,
+        entity_type=(EntityType.DATE_OF_BIRTH),
+        text="01/02/2000",
+        confidence=0.97,
+        source=(DetectorSource.STRUCTURED_PATTERN),
+    )
+
+    date_time = dob.model_copy(
         update={
             "entity_type": (EntityType.DATE_TIME),
-            "confidence": 0.85,
+            "confidence": 0.80,
             "sources": [DetectorSource.PRESIDIO],
         }
     )
 
-    result = reconcile_identity_document_candidates(
-        document_type="pan_card",
-        pages=[_page()],
-        candidates=[
-            dob,
-            generic_date,
-        ],
+    organization = _candidate(
+        page,
+        entity_type=(EntityType.ORGANIZATION),
+        text="INCOME TAX DEPARTMENT",
     )
-
-    assert [item.entity_type for item in result] == [EntityType.DATE_OF_BIRTH]
-
-
-def test_pan_semantics_removes_weak_unanchored_contextual_noise() -> None:
-    primary = _candidate(
-        entity_type=EntityType.PERSON_NAME,
-        value="Priya Raman",
-    )
-
-    unrelated_person = DetectionCandidate(
-        entity_type=EntityType.PERSON_NAME,
-        page_number=1,
-        text="Income Tax Department",
-        start=_TEXT.index("Income Tax Department"),
-        end=_TEXT.index("Income Tax Department") + len("Income Tax Department"),
-        bbox=NormalizedBoundingBox(
-            x0=0.1,
-            y0=0.1,
-            x1=0.3,
-            y1=0.15,
-        ),
-        confidence=0.75,
-        sources=[DetectorSource.CONTEXTUAL_NER],
-    )
-
-    organization = unrelated_person.model_copy(update={"entity_type": (EntityType.ORGANIZATION)})
 
     location = _candidate(
-        entity_type=EntityType.LOCATION,
-        value="Chennai",
+        page,
+        entity_type=(EntityType.LOCATION),
+        text="Government instructions",
     )
 
     result = reconcile_identity_document_candidates(
         document_type="pan_card",
-        pages=[_page()],
+        pages=[page],
         candidates=[
-            primary,
-            unrelated_person,
+            dob,
+            date_time,
             organization,
             location,
         ],
     )
 
-    assert len(result) == 1
-    assert result[0].entity_type is EntityType.PERSON_NAME
+    entity_types = {item.entity_type for item in result}
+
+    assert EntityType.DATE_OF_BIRTH in entity_types
+
+    assert EntityType.DATE_TIME not in entity_types
+
+    assert EntityType.ORGANIZATION not in entity_types
+
+    assert EntityType.LOCATION not in entity_types
+
+
+def test_non_pan_document_is_not_changed() -> None:
+    page = _page()
+
+    candidate = _candidate(
+        page,
+        entity_type=(EntityType.PERSON_NAME),
+        text="Priya Raman",
+    )
+
+    result = reconcile_identity_document_candidates(
+        document_type="passport",
+        pages=[page],
+        candidates=[candidate],
+    )
+
+    assert result == [candidate]
