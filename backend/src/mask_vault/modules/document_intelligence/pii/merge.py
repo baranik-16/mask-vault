@@ -12,6 +12,13 @@ _DATE_OF_BIRTH_TYPE = "date_of_birth"
 _PERSON_NAME_TYPE = "person_name"
 _SECONDARY_PERSON_NAME_TYPE = "secondary_person_name"
 _STRUCTURED_SOURCE = "structured_pattern"
+_LAYOUT_RELATION_SOURCE = "layout_relation"
+_PERSON_CONTEXT_CONFLICT_TYPES = frozenset(
+    {
+        "location",
+        "organization",
+    }
+)
 
 _DATE_CONFLICT_ENTITY_TYPES = frozenset(
     {
@@ -22,6 +29,10 @@ _DATE_CONFLICT_ENTITY_TYPES = frozenset(
         "customer_id",
         "payment_reference",
         "phone_number",
+        "aadhaar_number",
+        "pan_number",
+        "driving_licence_number",
+        "passport_number",
     }
 )
 
@@ -46,6 +57,8 @@ def merge_detection_candidates(
     merged = _merge_same_type_candidates(ordered)
 
     merged = _suppress_primary_person_name_conflicts(merged)
+
+    merged = _suppress_contextual_conflicts_with_labeled_person(merged)
 
     return _suppress_conflicting_date_candidates(merged)
 
@@ -143,6 +156,62 @@ def _is_secondary_person_name_conflict(
         primary.end,
         secondary.start,
         secondary.end,
+    )
+
+    return overlap_fraction >= _DATE_CONFLICT_OVERLAP_THRESHOLD
+
+
+def _suppress_contextual_conflicts_with_labeled_person(
+    candidates: list[DetectionCandidate],
+) -> list[DetectionCandidate]:
+    """Prefer labelled person evidence over same-range contextual noise."""
+
+    filtered: list[DetectionCandidate] = []
+
+    for candidate in candidates:
+        if candidate.entity_type.value not in _PERSON_CONTEXT_CONFLICT_TYPES:
+            filtered.append(candidate)
+            continue
+
+        conflict = any(
+            _is_labeled_person_context_conflict(
+                candidate,
+                other,
+            )
+            for other in candidates
+            if other is not candidate
+        )
+
+        if not conflict:
+            filtered.append(candidate)
+
+    return filtered
+
+
+def _is_labeled_person_context_conflict(
+    contextual_candidate: DetectionCandidate,
+    person_candidate: DetectionCandidate,
+) -> bool:
+    if contextual_candidate.page_number != person_candidate.page_number:
+        return False
+
+    if person_candidate.entity_type.value != _PERSON_NAME_TYPE:
+        return False
+
+    if not _has_source(
+        person_candidate,
+        _LAYOUT_RELATION_SOURCE,
+    ):
+        return False
+
+    if person_candidate.confidence < contextual_candidate.confidence:
+        return False
+
+    overlap_fraction = _range_overlap_fraction(
+        contextual_candidate.start,
+        contextual_candidate.end,
+        person_candidate.start,
+        person_candidate.end,
     )
 
     return overlap_fraction >= _DATE_CONFLICT_OVERLAP_THRESHOLD

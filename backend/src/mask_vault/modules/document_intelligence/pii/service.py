@@ -76,7 +76,7 @@ from mask_vault.modules.ingestion.types import (
 
 logger = getLogger(__name__)
 
-_DETECTOR_VERSION = "local-entity-detection-v4"
+_DETECTOR_VERSION = "local-entity-detection-v5"
 
 
 class StructuredPiiDetectionService:

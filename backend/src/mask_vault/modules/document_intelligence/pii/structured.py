@@ -16,6 +16,15 @@ from mask_vault.modules.document_intelligence.pii.types import (
 
 Validator = Callable[[str], bool]
 
+_REPEAT_PROPAGATION_ENTITY_TYPES = frozenset(
+    {
+        EntityType.AADHAAR_NUMBER,
+        EntityType.PAN_NUMBER,
+        EntityType.DRIVING_LICENCE_NUMBER,
+        EntityType.PASSPORT_NUMBER,
+    }
+)
+
 
 @dataclass(frozen=True, slots=True)
 class PatternRule:
@@ -177,19 +186,57 @@ class StructuredPatternDetector:
 
     def detect(self, page: PageTextIndex) -> list[DetectionCandidate]:
         output: list[DetectionCandidate] = []
+
         for rule in self._rules:
+            valid_matches = []
+
             for match in rule.pattern.finditer(page.text):
                 value = match.group(0)
+
                 if rule.validator is not None and not rule.validator(value):
                     continue
-                if rule.required_context is not None:
-                    context_start = max(0, match.start() - rule.context_window)
-                    context_end = min(len(page.text), match.end() + rule.context_window)
-                    if rule.required_context.search(page.text[context_start:context_end]) is None:
+
+                valid_matches.append(match)
+
+            anchored_values: set[str] = set()
+
+            if rule.required_context is not None:
+                for match in valid_matches:
+                    if _has_required_context(
+                        text=page.text,
+                        start=match.start(),
+                        end=match.end(),
+                        rule=rule,
+                    ):
+                        anchored_values.add(_normalize_repeated_identifier(match.group(0)))
+
+            for match in valid_matches:
+                value = match.group(0)
+
+                if rule.required_context is not None and not _has_required_context(
+                    text=page.text,
+                    start=match.start(),
+                    end=match.end(),
+                    rule=rule,
+                ):
+                    repeated_value = _normalize_repeated_identifier(value)
+
+                    may_propagate = (
+                        rule.entity_type in _REPEAT_PROPAGATION_ENTITY_TYPES
+                        and repeated_value in anchored_values
+                    )
+
+                    if not may_propagate:
                         continue
-                bbox = page.bbox_for_range(match.start(), match.end())
+
+                bbox = page.bbox_for_range(
+                    match.start(),
+                    match.end(),
+                )
+
                 if bbox is None:
                     continue
+
                 output.append(
                     DetectionCandidate(
                         entity_type=rule.entity_type,
@@ -202,6 +249,7 @@ class StructuredPatternDetector:
                         sources=[DetectorSource.STRUCTURED_PATTERN],
                     )
                 )
+
         return output
 
 
@@ -335,6 +383,41 @@ def _valid_birth_year(value: str) -> bool:
         return False
 
     return 1900 <= year <= 2099
+
+
+def _has_required_context(
+    *,
+    text: str,
+    start: int,
+    end: int,
+    rule: PatternRule,
+) -> bool:
+    if rule.required_context is None:
+        return True
+
+    context_start = max(
+        0,
+        start - rule.context_window,
+    )
+
+    context_end = min(
+        len(text),
+        end + rule.context_window,
+    )
+
+    return rule.required_context.search(text[context_start:context_end]) is not None
+
+
+def _normalize_repeated_identifier(
+    value: str,
+) -> str:
+    """Canonicalize one already-validated identifier for exact-repeat matching."""
+
+    return re.sub(
+        r"[^A-Z0-9]",
+        "",
+        value.upper(),
+    )
 
 
 def _valid_account_candidate(value: str) -> bool:
