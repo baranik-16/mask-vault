@@ -22,8 +22,27 @@ from mask_vault.modules.document_intelligence.pii.types import (
     EntityType,
 )
 
+_SECONDARY_PERSON_LABEL_RE = re.compile(
+    r"^(?:"
+    r"father(?:'s)?\s+name|"
+    r"mother(?:'s)?\s+name|"
+    r"spouse(?:'s)?\s+name|"
+    r"guardian(?:'s)?\s+name|"
+    r"parent(?:'s)?\s+name"
+    r")$",
+    re.IGNORECASE,
+)
+
 _PERSON_LABEL_RE = re.compile(
     r"^(?:"
+    r"name|"
+    r"full\s+name|"
+    r"surname|"
+    r"family\s+name|"
+    r"given\s+names?|"
+    r"forenames?|"
+    r"card\s*holder\s+name|"
+    r"cardholder\s+name|"
     r"account\s+holder|"
     r"employee\s+name|"
     r"applicant|"
@@ -203,6 +222,9 @@ def _entity_type_for_label(
     value: str,
 ) -> EntityType | None:
     normalized = _normalize_label(value)
+
+    if _SECONDARY_PERSON_LABEL_RE.fullmatch(normalized):
+        return EntityType.SECONDARY_PERSON_NAME
 
     if _PERSON_LABEL_RE.fullmatch(normalized):
         return EntityType.PERSON_NAME

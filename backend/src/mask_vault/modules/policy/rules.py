@@ -522,6 +522,24 @@ _ENTITY_RULES[SharingPurpose.LOAN_APPLICATION] = {
 }
 
 
+# Names of parents, guardians or spouses are not automatically
+# necessary for any supported disclosure purpose. A reviewer can
+# still override the recommendation explicitly when a transaction
+# genuinely requires that relationship.
+for _purpose in SharingPurpose:
+    _ENTITY_RULES.setdefault(
+        _purpose,
+        {},
+    )[EntityType.SECONDARY_PERSON_NAME] = PolicyRule(
+        action=PolicyAction.REDACT,
+        rule_id="secondary_person_name.default.redact",
+        rationale=(
+            "A related person's name is not automatically required "
+            "for the selected sharing purpose."
+        ),
+    )
+
+
 _VISUAL_RULES: dict[
     SharingPurpose,
     dict[VisualRegionType, PolicyRule],

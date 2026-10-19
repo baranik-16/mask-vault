@@ -44,7 +44,7 @@ from mask_vault.modules.ingestion.types import (
 
 logger = getLogger(__name__)
 
-_DETECTOR_VERSION = "local-visual-detection-v3"
+_DETECTOR_VERSION = "local-visual-detection-v4"
 
 
 class VisualSensitiveContentDetectionService:
@@ -156,9 +156,7 @@ class VisualSensitiveContentDetectionService:
                 separators=(",", ":"),
             ).encode("utf-8")
 
-            protected_storage_key = await self._storage.put(
-                protected_bytes
-            )
+            protected_storage_key = await self._storage.put(protected_bytes)
 
             run = VisualDetectionRun(
                 id=run_id,
@@ -231,9 +229,7 @@ class VisualSensitiveContentDetectionService:
 
             if protected_storage_key is not None:
                 try:
-                    await self._storage.delete(
-                        protected_storage_key
-                    )
+                    await self._storage.delete(protected_storage_key)
                 except Exception:
                     logger.warning(
                         "visual_detection_manifest_cleanup_failed",
@@ -242,11 +238,7 @@ class VisualSensitiveContentDetectionService:
                         },
                     )
 
-            failure_code = (
-                exc.code
-                if isinstance(exc, AppError)
-                else "visual_detection_failed"
-            )
+            failure_code = exc.code if isinstance(exc, AppError) else "visual_detection_failed"
 
             await self._mark_failed(
                 job_id,
@@ -258,17 +250,12 @@ class VisualSensitiveContentDetectionService:
 
             raise AppError(
                 code="visual_detection_failed",
-                message=(
-                    "The document could not complete "
-                    "local visual detection."
-                ),
+                message=("The document could not complete local visual detection."),
                 status_code=500,
             ) from exc
 
         finally:
-            self._page_image_provider.close_pages(
-                page_images
-            )
+            self._page_image_provider.close_pages(page_images)
 
     async def get_latest_run(
         self,
@@ -278,21 +265,15 @@ class VisualSensitiveContentDetectionService:
 
         result = await self._session.execute(
             select(VisualDetectionRun)
-            .where(
-                VisualDetectionRun.document_id == document_id
-            )
-            .order_by(
-                VisualDetectionRun.completed_at.desc()
-            )
+            .where(VisualDetectionRun.document_id == document_id)
+            .order_by(VisualDetectionRun.completed_at.desc())
             .limit(1)
         )
 
         run = result.scalar_one_or_none()
 
         if run is None:
-            raise ResourceNotFoundError(
-                "visual_detection_run"
-            )
+            raise ResourceNotFoundError("visual_detection_run")
 
         await self._session.refresh(
             run,
@@ -306,17 +287,13 @@ class VisualSensitiveContentDetectionService:
         job_id: UUID,
     ) -> ProcessingJob:
         result = await self._session.execute(
-            select(ProcessingJob).where(
-                ProcessingJob.id == job_id
-            )
+            select(ProcessingJob).where(ProcessingJob.id == job_id)
         )
 
         job = result.scalar_one_or_none()
 
         if job is None:
-            raise ResourceNotFoundError(
-                "processing_job"
-            )
+            raise ResourceNotFoundError("processing_job")
 
         await self._session.refresh(
             job,
@@ -332,9 +309,7 @@ class VisualSensitiveContentDetectionService:
     ) -> None:
         try:
             result = await self._session.execute(
-                select(ProcessingJob).where(
-                    ProcessingJob.id == job_id
-                )
+                select(ProcessingJob).where(ProcessingJob.id == job_id)
             )
 
             job = result.scalar_one_or_none()

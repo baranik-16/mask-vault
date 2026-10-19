@@ -31,6 +31,7 @@ class EntityType(StrEnum):
     PASSPORT_NUMBER = "passport_number"
 
     PERSON_NAME = "person_name"
+    SECONDARY_PERSON_NAME = "secondary_person_name"
     ORGANIZATION = "organization"
     LOCATION = "location"
     ADDRESS = "address"

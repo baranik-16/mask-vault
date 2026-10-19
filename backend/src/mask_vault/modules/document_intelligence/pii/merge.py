@@ -8,10 +8,14 @@ from mask_vault.modules.document_intelligence.extraction.types import (
 from mask_vault.modules.document_intelligence.pii.types import DetectionCandidate
 
 _DATE_TIME_TYPE = "date_time"
+_DATE_OF_BIRTH_TYPE = "date_of_birth"
+_PERSON_NAME_TYPE = "person_name"
+_SECONDARY_PERSON_NAME_TYPE = "secondary_person_name"
 _STRUCTURED_SOURCE = "structured_pattern"
 
 _DATE_CONFLICT_ENTITY_TYPES = frozenset(
     {
+        "date_of_birth",
         "account_number",
         "sort_code",
         "iban",
@@ -40,6 +44,8 @@ def merge_detection_candidates(
     )
 
     merged = _merge_same_type_candidates(ordered)
+
+    merged = _suppress_primary_person_name_conflicts(merged)
 
     return _suppress_conflicting_date_candidates(merged)
 
@@ -90,6 +96,56 @@ def _merge_same_type_candidates(
         )
 
     return merged
+
+
+def _suppress_primary_person_name_conflicts(
+    candidates: list[DetectionCandidate],
+) -> list[DetectionCandidate]:
+    """Prefer a labelled related-person role over generic PERSON evidence."""
+
+    filtered: list[DetectionCandidate] = []
+
+    for candidate in candidates:
+        if candidate.entity_type.value != _PERSON_NAME_TYPE:
+            filtered.append(candidate)
+            continue
+
+        conflict = any(
+            _is_secondary_person_name_conflict(
+                candidate,
+                other,
+            )
+            for other in candidates
+            if other is not candidate
+        )
+
+        if not conflict:
+            filtered.append(candidate)
+
+    return filtered
+
+
+def _is_secondary_person_name_conflict(
+    primary: DetectionCandidate,
+    secondary: DetectionCandidate,
+) -> bool:
+    if secondary.page_number != primary.page_number:
+        return False
+
+    if secondary.entity_type.value != _SECONDARY_PERSON_NAME_TYPE:
+        return False
+
+    if secondary.confidence < primary.confidence:
+        return False
+
+    overlap_fraction = _range_overlap_fraction(
+        primary.start,
+        primary.end,
+        secondary.start,
+        secondary.end,
+    )
+
+    return overlap_fraction >= _DATE_CONFLICT_OVERLAP_THRESHOLD
 
 
 def _suppress_conflicting_date_candidates(
