@@ -1,4 +1,4 @@
-﻿import { PUBLIC_API_BASE_URL } from "@/lib/config";
+import { CLIENT_API_BASE_URL } from "@/lib/config";
 
 import type {
   EntityDetectionRun,
@@ -30,7 +30,7 @@ export async function getPolicyEvaluation(
   documentId: string,
 ): Promise<PolicyEvaluation> {
   const response = await fetch(
-    `${PUBLIC_API_BASE_URL}/api/v1/documents/${documentId}/policy`,
+    `${CLIENT_API_BASE_URL}/api/v1/documents/${documentId}/policy`,
     {
       method: "GET",
       cache: "no-store",
@@ -50,7 +50,7 @@ export async function getEntityDetections(
   documentId: string,
 ): Promise<EntityDetectionRun> {
   const response = await fetch(
-    `${PUBLIC_API_BASE_URL}/api/v1/documents/${documentId}/detections`,
+    `${CLIENT_API_BASE_URL}/api/v1/documents/${documentId}/detections`,
     {
       method: "GET",
       cache: "no-store",
@@ -70,7 +70,7 @@ export async function getVisualDetections(
   documentId: string,
 ): Promise<VisualDetectionRun> {
   const response = await fetch(
-    `${PUBLIC_API_BASE_URL}/api/v1/documents/${documentId}/visual-detections`,
+    `${CLIENT_API_BASE_URL}/api/v1/documents/${documentId}/visual-detections`,
     {
       method: "GET",
       cache: "no-store",
@@ -91,7 +91,7 @@ export function getPagePreviewUrl(
   pageNumber: number,
 ): string {
   return (
-    `${PUBLIC_API_BASE_URL}/api/v1/documents/` +
+    `${CLIENT_API_BASE_URL}/api/v1/documents/` +
     `${documentId}/pages/${pageNumber}/preview`
   );
 }
@@ -101,7 +101,7 @@ export async function submitHumanReview(
   submission: ReviewSubmission,
 ): Promise<HumanReviewRun> {
   const response = await fetch(
-    `${PUBLIC_API_BASE_URL}/api/v1/documents/${documentId}/review`,
+    `${CLIENT_API_BASE_URL}/api/v1/documents/${documentId}/review`,
     {
       method: "POST",
       headers: {
@@ -124,7 +124,7 @@ export async function getHumanReview(
   documentId: string,
 ): Promise<HumanReviewRun> {
   const response = await fetch(
-    `${PUBLIC_API_BASE_URL}/api/v1/documents/${documentId}/review`,
+    `${CLIENT_API_BASE_URL}/api/v1/documents/${documentId}/review`,
     {
       method: "GET",
       cache: "no-store",
@@ -144,7 +144,7 @@ export async function getOptionalHumanReview(
   documentId: string,
 ): Promise<HumanReviewRun | null> {
   const response = await fetch(
-    `${PUBLIC_API_BASE_URL}/api/v1/documents/${documentId}/review`,
+    `${CLIENT_API_BASE_URL}/api/v1/documents/${documentId}/review`,
     {
       method: "GET",
       cache: "no-store",

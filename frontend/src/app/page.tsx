@@ -1,6 +1,10 @@
 import { SystemStatus } from "@/components/system-status";
+import { LogoutButton } from "@/features/auth/logout-button";
 import { DocumentUpload } from "@/features/upload/document-upload";
+import { redirect } from "next/navigation";
+
 import { getBackendReadiness } from "@/lib/api";
+import { hasValidSession } from "@/lib/auth";
 
 const capabilities = [
   "Multimodal sensitive-information detection",
@@ -10,10 +14,25 @@ const capabilities = [
 ];
 
 export default async function HomePage() {
+  if (!(await hasValidSession())) {
+    redirect("/login");
+  }
   const readiness = await getBackendReadiness();
 
   return (
     <main>
+      <header className="appTopbar">
+        <div className="appBrand">
+          <span className="appBrandMark">MV</span>
+
+          <div>
+            <strong>Mask-Vault</strong>
+            <span>Private document workspace</span>
+          </div>
+        </div>
+
+        <LogoutButton />
+      </header>
       <section className="hero">
         <div className="heroCopy">
           <p className="eyebrow">Privacy-preserving Document AI</p>

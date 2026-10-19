@@ -1,4 +1,4 @@
-import { PUBLIC_API_BASE_URL } from "@/lib/config";
+import { CLIENT_API_BASE_URL } from "@/lib/config";
 import type { ApiErrorPayload, DocumentType, SharingPurpose, UploadResult } from "./types";
 
 async function readError(response: Response): Promise<string> {
@@ -20,7 +20,7 @@ export async function uploadDocument(input: {
   form.append("document_type", input.documentType);
   form.append("sharing_purpose", input.sharingPurpose);
 
-  const response = await fetch(`${PUBLIC_API_BASE_URL}/api/v1/documents`, {
+  const response = await fetch(`${CLIENT_API_BASE_URL}/api/v1/documents`, {
     method: "POST",
     body: form,
   });
@@ -33,7 +33,7 @@ export async function uploadDocument(input: {
 }
 
 export async function deleteDocument(documentId: string): Promise<void> {
-  const response = await fetch(`${PUBLIC_API_BASE_URL}/api/v1/documents/${documentId}`, {
+  const response = await fetch(`${CLIENT_API_BASE_URL}/api/v1/documents/${documentId}`, {
     method: "DELETE",
   });
 

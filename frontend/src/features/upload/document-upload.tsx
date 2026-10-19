@@ -1,5 +1,6 @@
 "use client";
 
+import { ProcessingStatus } from "@/features/processing/processing-status";
 import { ReviewWorkspace } from "@/features/review/review-workspace";
 import {
   ChangeEvent,
@@ -505,11 +506,22 @@ export function DocumentUpload() {
       ) : null}
 
       {result && !deleted ? (
-        <ReviewWorkspace
-          documentId={
-            result.document.id
-          }
-        />
+        <>
+          <ProcessingStatus
+            jobId={
+              result.job.id
+            }
+            documentId={
+              result.document.id
+            }
+          />
+
+          <ReviewWorkspace
+            documentId={
+              result.document.id
+            }
+          />
+        </>
       ) : null}
     </section>
   );

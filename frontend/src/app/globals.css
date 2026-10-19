@@ -1122,3 +1122,368 @@ h3 {
     padding-right: 1rem;
   }
 }
+
+/* Document processing and verified output */
+
+.processingStatus {
+  margin-top: 24px;
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 18px 50px rgba(16, 24, 39, 0.06);
+}
+
+.processingStatusComplete {
+  border-color: #a7e0c6;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(240, 253, 244, 0.82),
+      rgba(255, 255, 255, 0.96)
+    );
+}
+
+.processingStatusHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.processingStatusHeader h3 {
+  margin-bottom: 8px;
+}
+
+.processingStatusCopy {
+  max-width: 720px;
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.65;
+}
+
+.processingProgressValue {
+  min-width: 66px;
+  color: var(--accent);
+  font-size: 1.35rem;
+  font-weight: 800;
+  text-align: right;
+}
+
+.processingProgressTrack {
+  width: 100%;
+  height: 10px;
+  margin-top: 24px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e9edf4;
+}
+
+.processingProgressBar {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 300ms ease;
+}
+
+.processingStatusComplete .processingProgressBar {
+  background: var(--success);
+}
+
+.processingMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin-top: 14px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.processingMeta strong {
+  color: var(--text);
+  font-weight: 750;
+  text-transform: capitalize;
+}
+
+.processingStatusError {
+  margin: 18px 0 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.processingFailure {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border: 1px solid #fecaca;
+  border-radius: 14px;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.processingFailure p {
+  margin: 5px 0 0;
+  font-size: 0.9rem;
+}
+
+.verifiedOutput {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  margin-top: 24px;
+  padding: 20px;
+  border: 1px solid #bbf7d0;
+  border-radius: 16px;
+  background: #f0fdf4;
+}
+
+.verifiedOutputLabel {
+  margin: 0 0 5px;
+  color: var(--success);
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.verifiedOutput strong {
+  display: block;
+  color: #14532d;
+  font-size: 1.05rem;
+}
+
+.verifiedOutput p:last-child {
+  margin: 6px 0 0;
+  color: #47705a;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.verifiedDownloadButton {
+  flex-shrink: 0;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: var(--success);
+  color: white;
+  font-weight: 800;
+  text-decoration: none;
+  transition:
+    opacity 160ms ease,
+    transform 160ms ease;
+}
+
+.verifiedDownloadButton:hover {
+  opacity: 0.92;
+}
+
+.verifiedDownloadButton:active {
+  transform: translateY(1px);
+}
+
+@media (max-width: 760px) {
+  .processingStatusHeader,
+  .verifiedOutput {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .processingProgressValue {
+    text-align: left;
+  }
+
+  .verifiedDownloadButton {
+    text-align: center;
+  }
+}
+
+/* Secure workspace authentication */
+
+.loginPage {
+  width: min(1180px, calc(100% - 40px));
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+  padding: 48px 0;
+}
+
+.loginCard {
+  width: min(100%, 520px);
+  display: grid;
+  gap: 22px;
+  padding: clamp(30px, 5vw, 48px);
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  border-radius: 26px;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.98),
+      rgba(248, 250, 252, 0.96)
+    );
+  box-shadow:
+    0 28px 80px rgba(15, 23, 42, 0.12),
+    0 8px 24px rgba(15, 23, 42, 0.05);
+}
+
+.loginCard::before {
+  content: "";
+  width: 48px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.loginTitle {
+  margin: 10px 0 14px;
+  font-size: clamp(2.7rem, 8vw, 4.8rem);
+  line-height: 0.95;
+  letter-spacing: -0.055em;
+}
+
+.loginCopy {
+  max-width: 420px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.loginField {
+  display: grid;
+  gap: 8px;
+  color: #344054;
+  font-size: 0.86rem;
+  font-weight: 750;
+}
+
+.loginField input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid #cfd8e5;
+  border-radius: 12px;
+  outline: none;
+  background: white;
+  color: var(--text);
+  font-size: 1rem;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background 160ms ease;
+}
+
+.loginField input:hover {
+  border-color: #aab7c8;
+}
+
+.loginField input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(49, 87, 213, 0.11);
+}
+
+.loginCard .primaryButton {
+  min-height: 50px;
+  margin-top: 4px;
+}
+
+.appTopbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 28px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 10px 30px rgba(16, 24, 39, 0.05);
+  backdrop-filter: blur(12px);
+}
+
+.appBrand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.appBrandMark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--surface-strong);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+}
+
+.appBrand > div {
+  display: grid;
+  gap: 2px;
+}
+
+.appBrand strong {
+  font-size: 0.95rem;
+}
+
+.appBrand div span {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.logoutButton {
+  min-height: 40px;
+  padding: 9px 15px;
+  border: 1px solid #d6deea;
+  border-radius: 11px;
+  background: white;
+  color: #344054;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    transform 160ms ease;
+}
+
+.logoutButton:hover {
+  border-color: #aeb9c8;
+  background: #f8fafc;
+}
+
+.logoutButton:active {
+  transform: translateY(1px);
+}
+
+.logoutButton:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+@media (max-width: 600px) {
+  .loginPage {
+    width: min(100% - 24px, 520px);
+    padding: 24px 0;
+  }
+
+  .loginCard {
+    padding: 26px 22px;
+    border-radius: 20px;
+  }
+
+  .appTopbar {
+    align-items: flex-start;
+  }
+
+  .appBrand div span {
+    display: none;
+  }
+}
