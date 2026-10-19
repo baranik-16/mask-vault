@@ -25,7 +25,7 @@ from mask_vault.modules.policy.types import PolicyAction
 
 logger = getLogger(__name__)
 
-_POLICY_VERSION = "purpose-policy-v1"
+_POLICY_VERSION = "purpose-policy-v2"
 
 
 class PurposePolicyService:
@@ -65,24 +65,12 @@ class PurposePolicyService:
         await self._session.commit()
 
         try:
-            entity_run = await self._load_latest_entity_run(
-                document.id
-            )
-            visual_run = await self._load_latest_visual_run(
-                document.id
-            )
+            entity_run = await self._load_latest_entity_run(document.id)
+            visual_run = await self._load_latest_visual_run(document.id)
 
-            entities = (
-                entity_run.entities
-                if entity_run is not None
-                else []
-            )
+            entities = entity_run.entities if entity_run is not None else []
 
-            visual_regions = (
-                visual_run.regions
-                if visual_run is not None
-                else []
-            )
+            visual_regions = visual_run.regions if visual_run is not None else []
 
             evaluation = self._evaluator.evaluate(
                 document_id=document.id,
@@ -92,31 +80,20 @@ class PurposePolicyService:
             )
 
             retain_count = sum(
-                decision.action == PolicyAction.RETAIN
-                for decision in evaluation.decisions
+                decision.action == PolicyAction.RETAIN for decision in evaluation.decisions
             )
             redact_count = sum(
-                decision.action == PolicyAction.REDACT
-                for decision in evaluation.decisions
+                decision.action == PolicyAction.REDACT for decision in evaluation.decisions
             )
             review_count = sum(
-                decision.action == PolicyAction.REVIEW
-                for decision in evaluation.decisions
+                decision.action == PolicyAction.REVIEW for decision in evaluation.decisions
             )
 
             run = PolicyEvaluationRun(
                 id=uuid4(),
                 document_id=document.id,
-                entity_detection_run_id=(
-                    entity_run.id
-                    if entity_run is not None
-                    else None
-                ),
-                visual_detection_run_id=(
-                    visual_run.id
-                    if visual_run is not None
-                    else None
-                ),
+                entity_detection_run_id=(entity_run.id if entity_run is not None else None),
+                visual_detection_run_id=(visual_run.id if visual_run is not None else None),
                 schema_version="1.0",
                 policy_version=_POLICY_VERSION,
                 sharing_purpose=document.sharing_purpose.value,
@@ -126,10 +103,7 @@ class PurposePolicyService:
                 review_count=review_count,
                 processing_duration_ms=max(
                     0,
-                    round(
-                        (perf_counter() - started)
-                        * 1000
-                    ),
+                    round((perf_counter() - started) * 1000),
                 ),
                 completed_at=utc_now(),
             )
@@ -183,11 +157,7 @@ class PurposePolicyService:
         except Exception as exc:
             await self._session.rollback()
 
-            failure_code = (
-                exc.code
-                if isinstance(exc, AppError)
-                else "policy_evaluation_failed"
-            )
+            failure_code = exc.code if isinstance(exc, AppError) else "policy_evaluation_failed"
 
             await self._mark_failed(
                 job_id,
@@ -199,10 +169,7 @@ class PurposePolicyService:
 
             raise AppError(
                 code="policy_evaluation_failed",
-                message=(
-                    "The document could not complete "
-                    "purpose-aware policy evaluation."
-                ),
+                message=("The document could not complete purpose-aware policy evaluation."),
                 status_code=500,
             ) from exc
 
@@ -214,22 +181,15 @@ class PurposePolicyService:
 
         result = await self._session.execute(
             select(PolicyEvaluationRun)
-            .where(
-                PolicyEvaluationRun.document_id
-                == document_id
-            )
-            .order_by(
-                PolicyEvaluationRun.completed_at.desc()
-            )
+            .where(PolicyEvaluationRun.document_id == document_id)
+            .order_by(PolicyEvaluationRun.completed_at.desc())
             .limit(1)
         )
 
         run = result.scalar_one_or_none()
 
         if run is None:
-            raise ResourceNotFoundError(
-                "policy_evaluation_run"
-            )
+            raise ResourceNotFoundError("policy_evaluation_run")
 
         await self._session.refresh(
             run,
@@ -243,17 +203,13 @@ class PurposePolicyService:
         job_id: UUID,
     ) -> ProcessingJob:
         result = await self._session.execute(
-            select(ProcessingJob).where(
-                ProcessingJob.id == job_id
-            )
+            select(ProcessingJob).where(ProcessingJob.id == job_id)
         )
 
         job = result.scalar_one_or_none()
 
         if job is None:
-            raise ResourceNotFoundError(
-                "processing_job"
-            )
+            raise ResourceNotFoundError("processing_job")
 
         await self._session.refresh(
             job,
@@ -268,13 +224,8 @@ class PurposePolicyService:
     ) -> EntityDetectionRun | None:
         result = await self._session.execute(
             select(EntityDetectionRun)
-            .where(
-                EntityDetectionRun.document_id
-                == document_id
-            )
-            .order_by(
-                EntityDetectionRun.completed_at.desc()
-            )
+            .where(EntityDetectionRun.document_id == document_id)
+            .order_by(EntityDetectionRun.completed_at.desc())
             .limit(1)
         )
 
@@ -294,13 +245,8 @@ class PurposePolicyService:
     ) -> VisualDetectionRun | None:
         result = await self._session.execute(
             select(VisualDetectionRun)
-            .where(
-                VisualDetectionRun.document_id
-                == document_id
-            )
-            .order_by(
-                VisualDetectionRun.completed_at.desc()
-            )
+            .where(VisualDetectionRun.document_id == document_id)
+            .order_by(VisualDetectionRun.completed_at.desc())
             .limit(1)
         )
 
@@ -321,9 +267,7 @@ class PurposePolicyService:
     ) -> None:
         try:
             result = await self._session.execute(
-                select(ProcessingJob).where(
-                    ProcessingJob.id == job_id
-                )
+                select(ProcessingJob).where(ProcessingJob.id == job_id)
             )
 
             job = result.scalar_one_or_none()

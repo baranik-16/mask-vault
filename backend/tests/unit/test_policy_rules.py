@@ -164,3 +164,105 @@ def test_rules_are_deterministic() -> None:
     )
 
     assert first == second
+
+
+@pytest.mark.parametrize(
+    ("purpose", "entity_type", "expected_action"),
+    [
+        (
+            SharingPurpose.IDENTITY_VERIFICATION,
+            EntityType.PERSON_NAME,
+            PolicyAction.RETAIN,
+        ),
+        (
+            SharingPurpose.IDENTITY_VERIFICATION,
+            EntityType.AADHAAR_NUMBER,
+            PolicyAction.REVIEW,
+        ),
+        (
+            SharingPurpose.KYC_VERIFICATION,
+            EntityType.PAN_NUMBER,
+            PolicyAction.REVIEW,
+        ),
+        (
+            SharingPurpose.AGE_VERIFICATION,
+            EntityType.DATE_OF_BIRTH,
+            PolicyAction.RETAIN,
+        ),
+        (
+            SharingPurpose.AGE_VERIFICATION,
+            EntityType.AADHAAR_NUMBER,
+            PolicyAction.REDACT,
+        ),
+        (
+            SharingPurpose.EMPLOYMENT_VERIFICATION,
+            EntityType.PASSPORT_NUMBER,
+            PolicyAction.REDACT,
+        ),
+        (
+            SharingPurpose.LOAN_APPLICATION,
+            EntityType.PAN_NUMBER,
+            PolicyAction.REVIEW,
+        ),
+        (
+            SharingPurpose.PROOF_OF_ADDRESS,
+            EntityType.PAN_NUMBER,
+            PolicyAction.REDACT,
+        ),
+    ],
+)
+def test_identity_document_policy_rules(
+    purpose: SharingPurpose,
+    entity_type: EntityType,
+    expected_action: PolicyAction,
+) -> None:
+    rule = get_entity_rule(
+        purpose,
+        entity_type,
+    )
+
+    assert rule.action == expected_action
+    assert rule.rule_id != "fallback.review"
+
+
+@pytest.mark.parametrize(
+    ("purpose", "region_type", "expected_action"),
+    [
+        (
+            SharingPurpose.IDENTITY_VERIFICATION,
+            VisualRegionType.PHOTOGRAPH,
+            PolicyAction.REVIEW,
+        ),
+        (
+            SharingPurpose.KYC_VERIFICATION,
+            VisualRegionType.QR_CODE,
+            PolicyAction.REVIEW,
+        ),
+        (
+            SharingPurpose.AGE_VERIFICATION,
+            VisualRegionType.SIGNATURE,
+            PolicyAction.REDACT,
+        ),
+        (
+            SharingPurpose.EMPLOYMENT_VERIFICATION,
+            VisualRegionType.PHOTOGRAPH,
+            PolicyAction.REDACT,
+        ),
+        (
+            SharingPurpose.LOAN_APPLICATION,
+            VisualRegionType.SIGNATURE,
+            PolicyAction.REVIEW,
+        ),
+    ],
+)
+def test_identity_document_visual_rules(
+    purpose: SharingPurpose,
+    region_type: VisualRegionType,
+    expected_action: PolicyAction,
+) -> None:
+    rule = get_visual_rule(
+        purpose,
+        region_type,
+    )
+
+    assert rule.action == expected_action

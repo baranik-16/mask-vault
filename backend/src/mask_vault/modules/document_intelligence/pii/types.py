@@ -23,6 +23,12 @@ class EntityType(StrEnum):
     CUSTOMER_ID = "customer_id"
     PAYMENT_REFERENCE = "payment_reference"
     DATE_TIME = "date_time"
+    DATE_OF_BIRTH = "date_of_birth"
+
+    AADHAAR_NUMBER = "aadhaar_number"
+    PAN_NUMBER = "pan_number"
+    DRIVING_LICENCE_NUMBER = "driving_licence_number"
+    PASSPORT_NUMBER = "passport_number"
 
     PERSON_NAME = "person_name"
     ORGANIZATION = "organization"

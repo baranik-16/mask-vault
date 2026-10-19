@@ -76,7 +76,7 @@ from mask_vault.modules.ingestion.types import (
 
 logger = getLogger(__name__)
 
-_DETECTOR_VERSION = "local-entity-detection-v3"
+_DETECTOR_VERSION = "local-entity-detection-v4"
 
 
 class StructuredPiiDetectionService:
@@ -218,18 +218,13 @@ class StructuredPiiDetectionService:
 
                 contextual_ner_candidates: list[DetectionCandidate] = []
 
-                if (
-                    self._contextual_ner_enabled
-                    and self._contextual_ner_detector is not None
-                ):
+                if self._contextual_ner_enabled and self._contextual_ner_detector is not None:
                     contextual_ner_candidates = await asyncio.to_thread(
                         self._contextual_ner_detector.detect,
                         index,
                     )
 
-                    candidates.extend(
-                        contextual_ner_candidates
-                    )
+                    candidates.extend(contextual_ner_candidates)
 
                 if (
                     self._contextual_ner_shadow_enabled
@@ -273,28 +268,14 @@ class StructuredPiiDetectionService:
                         }
 
                         shadow_pages_evaluated += 1
-                        shadow_primary_count += len(
-                            primary_keys
-                        )
-                        shadow_candidate_count += len(
-                            shadow_keys
-                        )
-                        shadow_exact_overlap += len(
-                            primary_keys & shadow_keys
-                        )
+                        shadow_primary_count += len(primary_keys)
+                        shadow_candidate_count += len(shadow_keys)
+                        shadow_exact_overlap += len(primary_keys & shadow_keys)
 
-                        primary_spans = {
-                            (start, end)
-                            for _, start, end in primary_keys
-                        }
-                        shadow_spans = {
-                            (start, end)
-                            for _, start, end in shadow_keys
-                        }
+                        primary_spans = {(start, end) for _, start, end in primary_keys}
+                        shadow_spans = {(start, end) for _, start, end in shadow_keys}
 
-                        shadow_exact_boundary_overlap += len(
-                            primary_spans & shadow_spans
-                        )
+                        shadow_exact_boundary_overlap += len(primary_spans & shadow_spans)
 
                         for entity_type, _, _ in primary_keys:
                             shadow_primary_type_counts[entity_type] = (
@@ -503,31 +484,17 @@ class StructuredPiiDetectionService:
                         "primary_entity_count": shadow_primary_count,
                         "shadow_entity_count": shadow_candidate_count,
                         "exact_overlap_count": shadow_exact_overlap,
-                        "exact_boundary_overlap_count": (
-                            shadow_exact_boundary_overlap
-                        ),
-                        "primary_same_type_overlap_count": (
-                            shadow_primary_same_type_overlap
-                        ),
-                        "primary_type_counts": dict(
-                            sorted(
-                                shadow_primary_type_counts.items()
-                            )
-                        ),
-                        "shadow_type_counts": dict(
-                            sorted(
-                                shadow_candidate_type_counts.items()
-                            )
-                        ),
+                        "exact_boundary_overlap_count": (shadow_exact_boundary_overlap),
+                        "primary_same_type_overlap_count": (shadow_primary_same_type_overlap),
+                        "primary_type_counts": dict(sorted(shadow_primary_type_counts.items())),
+                        "shadow_type_counts": dict(sorted(shadow_candidate_type_counts.items())),
                         "primary_only_count": max(
                             0,
-                            shadow_primary_count
-                            - shadow_exact_overlap,
+                            shadow_primary_count - shadow_exact_overlap,
                         ),
                         "shadow_only_count": max(
                             0,
-                            shadow_candidate_count
-                            - shadow_exact_overlap,
+                            shadow_candidate_count - shadow_exact_overlap,
                         ),
                         "failure_count": shadow_failures,
                     },
@@ -542,9 +509,7 @@ class StructuredPiiDetectionService:
                     "detector_version": (_DETECTOR_VERSION),
                     "presidio_enabled": (self._presidio_enabled),
                     "contextual_ner_enabled": (self._contextual_ner_enabled),
-                    "contextual_ner_shadow_enabled": (
-                        self._contextual_ner_shadow_enabled
-                    ),
+                    "contextual_ner_shadow_enabled": (self._contextual_ner_shadow_enabled),
                     "contextual_address_enabled": (self._contextual_address_enabled),
                     "layout_relation_enabled": (self._layout_relation_enabled),
                     "layout_model_enabled": (self._layout_model_enabled),

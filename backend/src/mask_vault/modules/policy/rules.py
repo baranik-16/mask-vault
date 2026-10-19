@@ -23,8 +23,7 @@ _REVIEW_FALLBACK = PolicyRule(
     action=PolicyAction.REVIEW,
     rule_id="fallback.review",
     rationale=(
-        "No explicit purpose-specific rule exists for this detected type; "
-        "human review is required."
+        "No explicit purpose-specific rule exists for this detected type; human review is required."
     ),
 )
 
@@ -105,14 +104,12 @@ _ENTITY_RULES: dict[
         EntityType.ADDRESS: PolicyRule(
             PolicyAction.REVIEW,
             "proof_of_income.address.review",
-            "An address may provide context but is not always necessary "
-            "to verify income.",
+            "An address may provide context but is not always necessary to verify income.",
         ),
         EntityType.LOCATION: PolicyRule(
             PolicyAction.REVIEW,
             "proof_of_income.location.review",
-            "Location information may be contextual but is not always "
-            "necessary to verify income.",
+            "Location information may be contextual but is not always necessary to verify income.",
         ),
         EntityType.EMAIL_ADDRESS: PolicyRule(
             PolicyAction.REDACT,
@@ -155,8 +152,7 @@ _ENTITY_RULES: dict[
         EntityType.PERSON_NAME: PolicyRule(
             PolicyAction.RETAIN,
             "academic_verification.person_name.retain",
-            "The student's name is required to associate the qualification "
-            "with the individual.",
+            "The student's name is required to associate the qualification with the individual.",
         ),
         EntityType.ORGANIZATION: PolicyRule(
             PolicyAction.RETAIN,
@@ -214,6 +210,315 @@ _ENTITY_RULES: dict[
             "Payment references are unrelated to academic verification.",
         ),
     },
+}
+
+
+def _purpose_rule(
+    purpose: SharingPurpose,
+    entity_type: EntityType,
+    action: PolicyAction,
+    rationale: str,
+) -> PolicyRule:
+    return PolicyRule(
+        action=action,
+        rule_id=(f"{purpose.value}.{entity_type.value}.{action.value}"),
+        rationale=rationale,
+    )
+
+
+_ID_DOCUMENT_IDENTIFIERS = (
+    EntityType.AADHAAR_NUMBER,
+    EntityType.PAN_NUMBER,
+    EntityType.DRIVING_LICENCE_NUMBER,
+    EntityType.PASSPORT_NUMBER,
+)
+
+
+# Existing use cases should never expose unrelated identity-document
+# identifiers merely because those entities were added later.
+for _existing_purpose in (
+    SharingPurpose.PROOF_OF_ADDRESS,
+    SharingPurpose.PROOF_OF_INCOME,
+    SharingPurpose.ACADEMIC_VERIFICATION,
+):
+    for _entity_type in (
+        *_ID_DOCUMENT_IDENTIFIERS,
+        EntityType.DATE_OF_BIRTH,
+    ):
+        _ENTITY_RULES[_existing_purpose][_entity_type] = _purpose_rule(
+            _existing_purpose,
+            _entity_type,
+            PolicyAction.REDACT,
+            ("This identity attribute is not required for the selected disclosure purpose."),
+        )
+
+
+_ENTITY_RULES[SharingPurpose.IDENTITY_VERIFICATION] = {
+    EntityType.PERSON_NAME: _purpose_rule(
+        SharingPurpose.IDENTITY_VERIFICATION,
+        EntityType.PERSON_NAME,
+        PolicyAction.RETAIN,
+        "The person's name is directly relevant to identity verification.",
+    ),
+    EntityType.DATE_OF_BIRTH: _purpose_rule(
+        SharingPurpose.IDENTITY_VERIFICATION,
+        EntityType.DATE_OF_BIRTH,
+        PolicyAction.RETAIN,
+        "Date of birth can be required to establish identity.",
+    ),
+    EntityType.ADDRESS: _purpose_rule(
+        SharingPurpose.IDENTITY_VERIFICATION,
+        EntityType.ADDRESS,
+        PolicyAction.REVIEW,
+        "Address necessity depends on the identity-verification transaction.",
+    ),
+    **{
+        entity_type: _purpose_rule(
+            SharingPurpose.IDENTITY_VERIFICATION,
+            entity_type,
+            PolicyAction.REVIEW,
+            "The identifier may be required for identity verification but requires confirmation.",
+        )
+        for entity_type in _ID_DOCUMENT_IDENTIFIERS
+    },
+    EntityType.EMAIL_ADDRESS: _purpose_rule(
+        SharingPurpose.IDENTITY_VERIFICATION,
+        EntityType.EMAIL_ADDRESS,
+        PolicyAction.REDACT,
+        "Email is not normally required to prove identity.",
+    ),
+    EntityType.PHONE_NUMBER: _purpose_rule(
+        SharingPurpose.IDENTITY_VERIFICATION,
+        EntityType.PHONE_NUMBER,
+        PolicyAction.REDACT,
+        "Phone information is not normally required to prove identity.",
+    ),
+    EntityType.IBAN: _purpose_rule(
+        SharingPurpose.IDENTITY_VERIFICATION,
+        EntityType.IBAN,
+        PolicyAction.REDACT,
+        "Bank identifiers are unrelated to basic identity verification.",
+    ),
+    EntityType.SORT_CODE: _purpose_rule(
+        SharingPurpose.IDENTITY_VERIFICATION,
+        EntityType.SORT_CODE,
+        PolicyAction.REDACT,
+        "Bank routing details are unrelated to basic identity verification.",
+    ),
+    EntityType.ACCOUNT_NUMBER: _purpose_rule(
+        SharingPurpose.IDENTITY_VERIFICATION,
+        EntityType.ACCOUNT_NUMBER,
+        PolicyAction.REDACT,
+        "Bank account details are unrelated to basic identity verification.",
+    ),
+}
+
+
+_ENTITY_RULES[SharingPurpose.KYC_VERIFICATION] = {
+    EntityType.PERSON_NAME: _purpose_rule(
+        SharingPurpose.KYC_VERIFICATION,
+        EntityType.PERSON_NAME,
+        PolicyAction.RETAIN,
+        "Name is directly relevant to KYC verification.",
+    ),
+    EntityType.DATE_OF_BIRTH: _purpose_rule(
+        SharingPurpose.KYC_VERIFICATION,
+        EntityType.DATE_OF_BIRTH,
+        PolicyAction.RETAIN,
+        "Date of birth is commonly relevant to KYC verification.",
+    ),
+    EntityType.ADDRESS: _purpose_rule(
+        SharingPurpose.KYC_VERIFICATION,
+        EntityType.ADDRESS,
+        PolicyAction.RETAIN,
+        "Residential address can be relevant to KYC verification.",
+    ),
+    **{
+        entity_type: _purpose_rule(
+            SharingPurpose.KYC_VERIFICATION,
+            entity_type,
+            PolicyAction.REVIEW,
+            "The identifier may be relevant to KYC but should be disclosed only after review.",
+        )
+        for entity_type in _ID_DOCUMENT_IDENTIFIERS
+    },
+    EntityType.EMAIL_ADDRESS: _purpose_rule(
+        SharingPurpose.KYC_VERIFICATION,
+        EntityType.EMAIL_ADDRESS,
+        PolicyAction.REDACT,
+        "Personal email disclosure is not automatically required for KYC.",
+    ),
+    EntityType.PHONE_NUMBER: _purpose_rule(
+        SharingPurpose.KYC_VERIFICATION,
+        EntityType.PHONE_NUMBER,
+        PolicyAction.REDACT,
+        "Personal phone disclosure is not automatically required for KYC.",
+    ),
+    EntityType.IBAN: _purpose_rule(
+        SharingPurpose.KYC_VERIFICATION,
+        EntityType.IBAN,
+        PolicyAction.REVIEW,
+        "Bank identifiers may be relevant in some KYC workflows.",
+    ),
+    EntityType.ACCOUNT_NUMBER: _purpose_rule(
+        SharingPurpose.KYC_VERIFICATION,
+        EntityType.ACCOUNT_NUMBER,
+        PolicyAction.REVIEW,
+        "An account number may be relevant in some KYC workflows.",
+    ),
+}
+
+
+_ENTITY_RULES[SharingPurpose.AGE_VERIFICATION] = {
+    EntityType.DATE_OF_BIRTH: _purpose_rule(
+        SharingPurpose.AGE_VERIFICATION,
+        EntityType.DATE_OF_BIRTH,
+        PolicyAction.RETAIN,
+        "Date of birth is directly relevant to age verification.",
+    ),
+    EntityType.PERSON_NAME: _purpose_rule(
+        SharingPurpose.AGE_VERIFICATION,
+        EntityType.PERSON_NAME,
+        PolicyAction.REVIEW,
+        "Name may be needed to associate age evidence with an individual.",
+    ),
+    **{
+        entity_type: _purpose_rule(
+            SharingPurpose.AGE_VERIFICATION,
+            entity_type,
+            PolicyAction.REDACT,
+            "The full document identifier is not required merely to verify age.",
+        )
+        for entity_type in _ID_DOCUMENT_IDENTIFIERS
+    },
+    EntityType.ADDRESS: _purpose_rule(
+        SharingPurpose.AGE_VERIFICATION,
+        EntityType.ADDRESS,
+        PolicyAction.REDACT,
+        "Residential address is not required for age verification.",
+    ),
+    EntityType.EMAIL_ADDRESS: _purpose_rule(
+        SharingPurpose.AGE_VERIFICATION,
+        EntityType.EMAIL_ADDRESS,
+        PolicyAction.REDACT,
+        "Email is not required for age verification.",
+    ),
+    EntityType.PHONE_NUMBER: _purpose_rule(
+        SharingPurpose.AGE_VERIFICATION,
+        EntityType.PHONE_NUMBER,
+        PolicyAction.REDACT,
+        "Phone information is not required for age verification.",
+    ),
+}
+
+
+_ENTITY_RULES[SharingPurpose.EMPLOYMENT_VERIFICATION] = {
+    EntityType.PERSON_NAME: _purpose_rule(
+        SharingPurpose.EMPLOYMENT_VERIFICATION,
+        EntityType.PERSON_NAME,
+        PolicyAction.RETAIN,
+        "The person's name associates employment evidence with them.",
+    ),
+    EntityType.ORGANIZATION: _purpose_rule(
+        SharingPurpose.EMPLOYMENT_VERIFICATION,
+        EntityType.ORGANIZATION,
+        PolicyAction.RETAIN,
+        "Employer identity is relevant to employment verification.",
+    ),
+    EntityType.DATE_TIME: _purpose_rule(
+        SharingPurpose.EMPLOYMENT_VERIFICATION,
+        EntityType.DATE_TIME,
+        PolicyAction.RETAIN,
+        "Employment-related dates may be relevant to verification.",
+    ),
+    EntityType.DATE_OF_BIRTH: _purpose_rule(
+        SharingPurpose.EMPLOYMENT_VERIFICATION,
+        EntityType.DATE_OF_BIRTH,
+        PolicyAction.REVIEW,
+        "Date of birth may be useful for matching but is not always necessary.",
+    ),
+    **{
+        entity_type: _purpose_rule(
+            SharingPurpose.EMPLOYMENT_VERIFICATION,
+            entity_type,
+            PolicyAction.REDACT,
+            (
+                "Government identity-document numbers are not normally required "
+                "for employment verification."
+            ),
+        )
+        for entity_type in _ID_DOCUMENT_IDENTIFIERS
+    },
+    EntityType.ADDRESS: _purpose_rule(
+        SharingPurpose.EMPLOYMENT_VERIFICATION,
+        EntityType.ADDRESS,
+        PolicyAction.REVIEW,
+        "Address may provide context but requires necessity review.",
+    ),
+}
+
+
+_ENTITY_RULES[SharingPurpose.LOAN_APPLICATION] = {
+    EntityType.PERSON_NAME: _purpose_rule(
+        SharingPurpose.LOAN_APPLICATION,
+        EntityType.PERSON_NAME,
+        PolicyAction.RETAIN,
+        "Applicant name is directly relevant to a loan application.",
+    ),
+    EntityType.ADDRESS: _purpose_rule(
+        SharingPurpose.LOAN_APPLICATION,
+        EntityType.ADDRESS,
+        PolicyAction.RETAIN,
+        "Applicant address can be relevant to a loan application.",
+    ),
+    EntityType.DATE_OF_BIRTH: _purpose_rule(
+        SharingPurpose.LOAN_APPLICATION,
+        EntityType.DATE_OF_BIRTH,
+        PolicyAction.REVIEW,
+        "Date of birth may be relevant but should be confirmed before disclosure.",
+    ),
+    **{
+        entity_type: _purpose_rule(
+            SharingPurpose.LOAN_APPLICATION,
+            entity_type,
+            PolicyAction.REVIEW,
+            (
+                "Identity-document identifiers can be relevant to lending but "
+                "require reviewer confirmation."
+            ),
+        )
+        for entity_type in _ID_DOCUMENT_IDENTIFIERS
+    },
+    EntityType.EMAIL_ADDRESS: _purpose_rule(
+        SharingPurpose.LOAN_APPLICATION,
+        EntityType.EMAIL_ADDRESS,
+        PolicyAction.REVIEW,
+        "Contact information may be required by the lender.",
+    ),
+    EntityType.PHONE_NUMBER: _purpose_rule(
+        SharingPurpose.LOAN_APPLICATION,
+        EntityType.PHONE_NUMBER,
+        PolicyAction.REVIEW,
+        "Contact information may be required by the lender.",
+    ),
+    EntityType.IBAN: _purpose_rule(
+        SharingPurpose.LOAN_APPLICATION,
+        EntityType.IBAN,
+        PolicyAction.REVIEW,
+        "Bank information may be relevant but requires confirmation.",
+    ),
+    EntityType.SORT_CODE: _purpose_rule(
+        SharingPurpose.LOAN_APPLICATION,
+        EntityType.SORT_CODE,
+        PolicyAction.REVIEW,
+        "Bank routing information may be relevant but requires confirmation.",
+    ),
+    EntityType.ACCOUNT_NUMBER: _purpose_rule(
+        SharingPurpose.LOAN_APPLICATION,
+        EntityType.ACCOUNT_NUMBER,
+        PolicyAction.REVIEW,
+        "Bank account information may be relevant but requires confirmation.",
+    ),
 }
 
 
@@ -277,6 +582,97 @@ _VISUAL_RULES: dict[
         ),
     },
 }
+
+
+_VISUAL_RULES.update(
+    {
+        SharingPurpose.IDENTITY_VERIFICATION: {
+            VisualRegionType.QR_CODE: PolicyRule(
+                PolicyAction.REVIEW,
+                "identity_verification.qr_code.review",
+                "The QR code may contain identity or verification data.",
+            ),
+            VisualRegionType.PHOTOGRAPH: PolicyRule(
+                PolicyAction.REVIEW,
+                "identity_verification.photograph.review",
+                "The photograph may be relevant to identity verification.",
+            ),
+            VisualRegionType.SIGNATURE: PolicyRule(
+                PolicyAction.REDACT,
+                "identity_verification.signature.redact",
+                "A signature is not automatically required for basic identity verification.",
+            ),
+        },
+        SharingPurpose.KYC_VERIFICATION: {
+            VisualRegionType.QR_CODE: PolicyRule(
+                PolicyAction.REVIEW,
+                "kyc_verification.qr_code.review",
+                "The QR code may contain KYC-relevant verification data.",
+            ),
+            VisualRegionType.PHOTOGRAPH: PolicyRule(
+                PolicyAction.REVIEW,
+                "kyc_verification.photograph.review",
+                "Photograph necessity depends on the KYC workflow.",
+            ),
+            VisualRegionType.SIGNATURE: PolicyRule(
+                PolicyAction.REVIEW,
+                "kyc_verification.signature.review",
+                "Signature necessity depends on the KYC workflow.",
+            ),
+        },
+        SharingPurpose.AGE_VERIFICATION: {
+            VisualRegionType.QR_CODE: PolicyRule(
+                PolicyAction.REDACT,
+                "age_verification.qr_code.redact",
+                "Encoded QR content is not required merely to establish age.",
+            ),
+            VisualRegionType.PHOTOGRAPH: PolicyRule(
+                PolicyAction.REVIEW,
+                "age_verification.photograph.review",
+                "A photograph may help associate age evidence with the individual.",
+            ),
+            VisualRegionType.SIGNATURE: PolicyRule(
+                PolicyAction.REDACT,
+                "age_verification.signature.redact",
+                "A signature is not required to establish age.",
+            ),
+        },
+        SharingPurpose.EMPLOYMENT_VERIFICATION: {
+            VisualRegionType.QR_CODE: PolicyRule(
+                PolicyAction.REVIEW,
+                "employment_verification.qr_code.review",
+                "A QR code may provide document-authentication evidence.",
+            ),
+            VisualRegionType.PHOTOGRAPH: PolicyRule(
+                PolicyAction.REDACT,
+                "employment_verification.photograph.redact",
+                "A personal photograph is not normally required to verify employment.",
+            ),
+            VisualRegionType.SIGNATURE: PolicyRule(
+                PolicyAction.REVIEW,
+                "employment_verification.signature.review",
+                "An issuer signature may contribute to document authenticity.",
+            ),
+        },
+        SharingPurpose.LOAN_APPLICATION: {
+            VisualRegionType.QR_CODE: PolicyRule(
+                PolicyAction.REVIEW,
+                "loan_application.qr_code.review",
+                "QR content may be relevant but requires reviewer confirmation.",
+            ),
+            VisualRegionType.PHOTOGRAPH: PolicyRule(
+                PolicyAction.REDACT,
+                "loan_application.photograph.redact",
+                "A photograph should not be disclosed automatically for lending.",
+            ),
+            VisualRegionType.SIGNATURE: PolicyRule(
+                PolicyAction.REVIEW,
+                "loan_application.signature.review",
+                "Signature disclosure requires reviewer confirmation.",
+            ),
+        },
+    }
+)
 
 
 def get_entity_rule(

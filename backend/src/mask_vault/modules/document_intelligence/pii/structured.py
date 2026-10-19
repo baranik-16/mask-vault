@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 
 from mask_vault.modules.document_intelligence.pii.text_index import PageTextIndex
 from mask_vault.modules.document_intelligence.pii.types import (
@@ -33,6 +34,93 @@ class StructuredPatternDetector:
 
     def __init__(self) -> None:
         self._rules = (
+            PatternRule(
+                entity_type=EntityType.AADHAAR_NUMBER,
+                pattern=re.compile(r"(?<!\d)[2-9]\d{3}(?:[ -]?\d{4}){2}(?!\d)"),
+                confidence=0.99,
+                validator=_valid_aadhaar,
+                required_context=re.compile(
+                    r"\b(?:aadhaar|aadhar|uidai|uid(?:\s*(?:no\.?|number))?)\b",
+                    re.IGNORECASE,
+                ),
+                context_window=56,
+            ),
+            PatternRule(
+                entity_type=EntityType.PAN_NUMBER,
+                pattern=re.compile(
+                    r"\b[A-Z]{5}\d{4}[A-Z]\b",
+                    re.IGNORECASE,
+                ),
+                confidence=0.99,
+                validator=_valid_pan,
+                required_context=re.compile(
+                    r"\b(?:pan|permanent\s+account\s+(?:number|no\.?))\b",
+                    re.IGNORECASE,
+                ),
+                context_window=56,
+            ),
+            PatternRule(
+                entity_type=EntityType.DRIVING_LICENCE_NUMBER,
+                pattern=re.compile(
+                    r"\b[A-Z]{2}[- ]?\d{2}[ -]?(?:19|20)\d{2}[ -]?\d{7}\b",
+                    re.IGNORECASE,
+                ),
+                confidence=0.97,
+                validator=_valid_driving_licence,
+                required_context=re.compile(
+                    r"\b(?:"
+                    r"driving\s+licen[cs]e|"
+                    r"dl\s*(?:no\.?|number)|"
+                    r"licen[cs]e\s*(?:no\.?|number)"
+                    r")\b",
+                    re.IGNORECASE,
+                ),
+                context_window=72,
+            ),
+            PatternRule(
+                entity_type=EntityType.PASSPORT_NUMBER,
+                pattern=re.compile(
+                    r"\b[A-Z]\d{7}\b",
+                    re.IGNORECASE,
+                ),
+                confidence=0.97,
+                validator=_valid_passport,
+                required_context=re.compile(
+                    r"\bpassport(?:\s*(?:no\.?|number))?\b",
+                    re.IGNORECASE,
+                ),
+                context_window=56,
+            ),
+            PatternRule(
+                entity_type=EntityType.DATE_OF_BIRTH,
+                pattern=re.compile(
+                    r"(?<!\d)"
+                    r"(?:0?[1-9]|[12]\d|3[01])"
+                    r"[./-]"
+                    r"(?:0?[1-9]|1[0-2])"
+                    r"[./-]"
+                    r"(?:19|20)\d{2}"
+                    r"(?!\d)"
+                ),
+                confidence=0.97,
+                validator=_valid_date_of_birth,
+                required_context=re.compile(
+                    r"\b(?:date\s+of\s+birth|birth\s+date|dob|d\.o\.b)\b",
+                    re.IGNORECASE,
+                ),
+                context_window=48,
+            ),
+            PatternRule(
+                entity_type=EntityType.DATE_OF_BIRTH,
+                pattern=re.compile(r"\b(?:19|20)\d{2}\b"),
+                confidence=0.94,
+                validator=_valid_birth_year,
+                required_context=re.compile(
+                    r"\b(?:year\s+of\s+birth|yob)\b",
+                    re.IGNORECASE,
+                ),
+                context_window=40,
+            ),
             PatternRule(
                 entity_type=EntityType.IBAN,
                 pattern=re.compile(
@@ -115,6 +203,138 @@ class StructuredPatternDetector:
                     )
                 )
         return output
+
+
+_VERHOEFF_D = (
+    (0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+    (1, 2, 3, 4, 0, 6, 7, 8, 9, 5),
+    (2, 3, 4, 0, 1, 7, 8, 9, 5, 6),
+    (3, 4, 0, 1, 2, 8, 9, 5, 6, 7),
+    (4, 0, 1, 2, 3, 9, 5, 6, 7, 8),
+    (5, 9, 8, 7, 6, 0, 4, 3, 2, 1),
+    (6, 5, 9, 8, 7, 1, 0, 4, 3, 2),
+    (7, 6, 5, 9, 8, 2, 1, 0, 4, 3),
+    (8, 7, 6, 5, 9, 3, 2, 1, 0, 4),
+    (9, 8, 7, 6, 5, 4, 3, 2, 1, 0),
+)
+
+_VERHOEFF_P = (
+    (0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+    (1, 5, 7, 6, 2, 8, 3, 0, 9, 4),
+    (5, 8, 0, 3, 7, 9, 6, 1, 4, 2),
+    (8, 9, 1, 6, 0, 4, 3, 5, 2, 7),
+    (9, 4, 5, 3, 1, 2, 6, 8, 7, 0),
+    (4, 2, 8, 6, 5, 7, 3, 9, 0, 1),
+    (2, 7, 9, 3, 8, 0, 6, 4, 1, 5),
+    (7, 0, 4, 6, 9, 1, 3, 2, 5, 8),
+)
+
+
+def _valid_aadhaar(value: str) -> bool:
+    digits = re.sub(r"\D", "", value)
+
+    if len(digits) != 12:
+        return False
+
+    if digits[0] in {"0", "1"}:
+        return False
+
+    if len(set(digits)) <= 2:
+        return False
+
+    checksum = 0
+
+    for index, char in enumerate(reversed(digits)):
+        checksum = _VERHOEFF_D[checksum][_VERHOEFF_P[index % 8][int(char)]]
+
+    return checksum == 0
+
+
+def _valid_pan(value: str) -> bool:
+    compact = re.sub(
+        r"[^A-Z0-9]",
+        "",
+        value.upper(),
+    )
+
+    if re.fullmatch(r"[A-Z]{5}\d{4}[A-Z]", compact) is None:
+        return False
+
+    # Fourth PAN character encodes the holder category.
+    return compact[3] in {
+        "A",
+        "B",
+        "C",
+        "F",
+        "G",
+        "H",
+        "J",
+        "L",
+        "P",
+        "T",
+    }
+
+
+def _valid_driving_licence(value: str) -> bool:
+    compact = re.sub(
+        r"[^A-Z0-9]",
+        "",
+        value.upper(),
+    )
+
+    return (
+        re.fullmatch(
+            r"[A-Z]{2}\d{2}(?:19|20)\d{2}\d{7}",
+            compact,
+        )
+        is not None
+    )
+
+
+def _valid_passport(value: str) -> bool:
+    compact = re.sub(
+        r"[^A-Z0-9]",
+        "",
+        value.upper(),
+    )
+
+    return (
+        re.fullmatch(
+            r"[A-Z]\d{7}",
+            compact,
+        )
+        is not None
+    )
+
+
+def _valid_date_of_birth(value: str) -> bool:
+    normalized = value.strip()
+
+    for format_string in (
+        "%d/%m/%Y",
+        "%d-%m-%Y",
+        "%d.%m.%Y",
+    ):
+        try:
+            parsed = datetime.strptime(
+                normalized,
+                format_string,
+            )
+        except ValueError:
+            continue
+
+        return 1900 <= parsed.year <= 2099
+
+    return False
+
+
+def _valid_birth_year(value: str) -> bool:
+    try:
+        year = int(value)
+    except ValueError:
+        return False
+
+    return 1900 <= year <= 2099
 
 
 def _valid_account_candidate(value: str) -> bool:
