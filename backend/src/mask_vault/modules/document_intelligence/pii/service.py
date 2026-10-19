@@ -51,6 +51,9 @@ if TYPE_CHECKING:
     from mask_vault.modules.document_intelligence.pii.custom_contextual_model import (
         CustomContextualPiiDetector,
     )
+from mask_vault.modules.document_intelligence.pii.identity_semantics import (
+    reconcile_identity_document_candidates,
+)
 from mask_vault.modules.document_intelligence.pii.merge import (
     merge_detection_candidates,
 )
@@ -76,7 +79,7 @@ from mask_vault.modules.ingestion.types import (
 
 logger = getLogger(__name__)
 
-_DETECTOR_VERSION = "local-entity-detection-v5"
+_DETECTOR_VERSION = "local-entity-detection-v6"
 
 
 class StructuredPiiDetectionService:
@@ -400,6 +403,15 @@ class StructuredPiiDetectionService:
                 )
 
             entities = merge_detection_candidates(candidates)
+            entities = reconcile_identity_document_candidates(
+                document_type=getattr(
+                    document,
+                    "document_type",
+                    None,
+                ),
+                pages=manifest.pages,
+                candidates=entities,
+            )
 
             completed_at = utc_now()
             run_id = uuid4()

@@ -28,6 +28,9 @@ from mask_vault.modules.document_intelligence.vision.photo_detector import (
 from mask_vault.modules.document_intelligence.vision.qr_detector import (
     QrCodeDetector,
 )
+from mask_vault.modules.document_intelligence.vision.qr_fallback import (
+    detect_qr_fallback,
+)
 from mask_vault.modules.document_intelligence.vision.signature_detector import (
     SignatureDetector,
 )
@@ -44,7 +47,7 @@ from mask_vault.modules.ingestion.types import (
 
 logger = getLogger(__name__)
 
-_DETECTOR_VERSION = "local-visual-detection-v4"
+_DETECTOR_VERSION = "local-visual-detection-v5"
 
 
 class VisualSensitiveContentDetectionService:
@@ -120,12 +123,18 @@ class VisualSensitiveContentDetectionService:
                     cv2.COLOR_RGB2GRAY,
                 )
 
-                detections.extend(
-                    self._qr_detector.detect(
+                qr_detections = self._qr_detector.detect(
+                    grayscale,
+                    page_number=page_number,
+                )
+
+                if not qr_detections:
+                    qr_detections = detect_qr_fallback(
                         grayscale,
                         page_number=page_number,
                     )
-                )
+
+                detections.extend(qr_detections)
 
                 detections.extend(
                     self._photo_detector.detect(

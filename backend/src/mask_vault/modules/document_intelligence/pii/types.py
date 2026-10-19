@@ -47,6 +47,7 @@ class DetectorSource(StrEnum):
     CUSTOM_CONTEXTUAL_MODEL = "custom_contextual_model"
     CONTEXTUAL_ADDRESS = "contextual_address"
     LAYOUT_RELATION = "layout_relation"
+    DOCUMENT_SEMANTIC = "document_semantic"
 
 
 class DetectionCandidate(BaseModel):
