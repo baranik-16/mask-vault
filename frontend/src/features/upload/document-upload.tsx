@@ -560,7 +560,10 @@ export function DocumentUpload() {
             documentId={
               result.document.id
             }
-          />
+            documentType={
+              result.document.document_type
+            }
+/>
         </>
       ) : null}
     </section>

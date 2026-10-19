@@ -26,6 +26,7 @@ import type {
 
 type ReviewWorkspaceProps = {
   documentId: string;
+  documentType?: string;
 };
 
 const actionLabels: Record<
@@ -39,15 +40,73 @@ const actionLabels: Record<
 
 function formatLabel(
   value: string,
+  documentType?: string,
 ): string {
-  return value
-    .split("_")
-    .map(
-      (part) =>
-        part.charAt(0).toUpperCase() +
-        part.slice(1),
-    )
-    .join(" ");
+  const commonLabels: Record<string, string> = {
+    pan_number: "PAN Number",
+    aadhaar_number: "Aadhaar Number",
+    driving_licence_number:
+      "Driving Licence Number",
+    passport_number: "Passport Number",
+    date_of_birth: "Date of Birth",
+    secondary_person_name:
+      "Parent / Secondary Name",
+    address: "Address",
+    email: "Email Address",
+    phone: "Phone Number",
+    account_number: "Account Number",
+    customer_id: "Customer ID",
+    payment_reference:
+      "Payment Reference",
+    iban: "IBAN",
+    sort_code: "Sort Code",
+    date_time: "Date / Time",
+    organization: "Organization",
+    location: "Location",
+    qr_code: "QR Code",
+    photograph: "Photograph",
+    signature: "Signature",
+  };
+
+  if (value === "person_name") {
+    switch (documentType) {
+      case "pan_card":
+        return "Cardholder Name";
+
+      case "aadhaar_card":
+        return "Aadhaar Holder Name";
+
+      case "driving_licence":
+        return "Licence Holder Name";
+
+      case "passport":
+        return "Passport Holder Name";
+
+      case "bank_statement":
+        return "Account Holder Name";
+
+      case "payslip":
+        return "Employee Name";
+
+      case "academic_certificate":
+        return "Student Name";
+
+      default:
+        return "Person Name";
+    }
+  }
+
+  return (
+    commonLabels[value] ??
+    value
+      .split("_")
+      .map(
+        (part) =>
+          part.charAt(0).toUpperCase() +
+          part.slice(1),
+      )
+      .join(" ")
+  );
 }
 
 function formatConfidence(
@@ -96,6 +155,7 @@ function completedSelections(
 
 export function ReviewWorkspace({
   documentId,
+  documentType,
 }: ReviewWorkspaceProps) {
   const [evaluation, setEvaluation] =
     useState<PolicyEvaluation | null>(null);
@@ -616,9 +676,7 @@ export function ReviewWorkspace({
             </span>
 
             <h3>
-              {formatLabel(
-                decision.subject_type,
-              )}
+              {formatLabel(decision.subject_type, documentType)}
             </h3>
           </div>
 
@@ -1054,9 +1112,7 @@ export function ReviewWorkspace({
                             100
                           }%`,
                         }}
-                        title={`${formatLabel(
-                          decision.subject_type,
-                        )} — ${
+                        title={`${formatLabel(decision.subject_type, documentType)} — ${
                           actionLabels[
                             decision.action
                           ]
