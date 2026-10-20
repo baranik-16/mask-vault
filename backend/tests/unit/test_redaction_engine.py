@@ -189,3 +189,37 @@ def test_unsupported_media_type_is_rejected() -> None:
             media_type="text/plain",
             regions=[],
         )
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_pdf_redaction_uses_displayed_page_coordinates(rotation: int) -> None:
+    """A display-space bbox must redact the intended text on rotated PDFs."""
+    source = pymupdf.open()
+    page = source.new_page(width=320, height=220)
+    page.insert_text((38, 60), "ROTATION SECRET 6382", fontsize=11)
+    page.insert_text((38, 175), "PUBLIC CONTENT REMAINS", fontsize=11)
+    page.set_rotation(rotation)
+    target = page.search_for("ROTATION SECRET 6382")[0]
+    displayed = target * page.rotation_matrix
+    frame = page.rect
+    bbox = NormalizedBoundingBox(
+        x0=(displayed.x0 - frame.x0) / frame.width,
+        y0=(displayed.y0 - frame.y0) / frame.height,
+        x1=(displayed.x1 - frame.x0) / frame.width,
+        y1=(displayed.y1 - frame.y0) / frame.height,
+    )
+    content = source.tobytes()
+    source.close()
+
+    result = PermanentRedactionEngine().redact(
+        content=content,
+        media_type="application/pdf",
+        regions=[RedactionRegion(page_number=1, bbox=bbox)],
+    )
+    redacted = pymupdf.open(stream=result.content, filetype="pdf")
+    try:
+        text = redacted[0].get_text()
+        assert "ROTATION SECRET 6382" not in text
+        assert "PUBLIC CONTENT REMAINS" in text
+    finally:
+        redacted.close()

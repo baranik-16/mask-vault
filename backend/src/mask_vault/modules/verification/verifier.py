@@ -200,7 +200,8 @@ class SanitizedDocumentVerifier:
                         2.0,
                         2.0,
                     ),
-                    clip=rectangle,
+                    # Rendering is in displayed-page coordinates.
+                    clip=rectangle * page.rotation_matrix,
                     alpha=False,
                 )
 
@@ -313,12 +314,15 @@ class SanitizedDocumentVerifier:
         page: pymupdf.Page,
         bbox: NormalizedBoundingBox,
     ) -> pymupdf.Rect:
-        rectangle = pymupdf.Rect(
-            bbox.x0 * page.rect.width,
-            bbox.y0 * page.rect.height,
-            bbox.x1 * page.rect.width,
-            bbox.y1 * page.rect.height,
+        # Stored region coordinates refer to the displayed page.
+        # get_textbox() expects unrotated page coordinates.
+        displayed_rectangle = pymupdf.Rect(
+            page.rect.x0 + bbox.x0 * page.rect.width,
+            page.rect.y0 + bbox.y0 * page.rect.height,
+            page.rect.x0 + bbox.x1 * page.rect.width,
+            page.rect.y0 + bbox.y1 * page.rect.height,
         )
+        rectangle = pymupdf.Rect(displayed_rectangle * page.derotation_matrix)
 
         if (
             rectangle.width <= 0

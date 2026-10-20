@@ -233,12 +233,15 @@ class PermanentRedactionEngine:
     ) -> pymupdf.Rect:
         x0, y0, x1, y1 = self._expanded_box(bbox)
 
-        rectangle = pymupdf.Rect(
+        # Detection coordinates follow the displayed (rotated) page.
+        # PyMuPDF redaction annotations require unrotated page space.
+        displayed_rectangle = pymupdf.Rect(
             page.rect.x0 + (x0 * page.rect.width),
             page.rect.y0 + (y0 * page.rect.height),
             page.rect.x0 + (x1 * page.rect.width),
             page.rect.y0 + (y1 * page.rect.height),
         )
+        rectangle = pymupdf.Rect(displayed_rectangle * page.derotation_matrix)
 
         if rectangle.is_empty or rectangle.is_infinite:
             raise PermanentRedactionError(

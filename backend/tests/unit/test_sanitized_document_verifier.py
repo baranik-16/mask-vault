@@ -242,3 +242,41 @@ def test_verifier_rejects_image_without_visual_redaction() -> None:
             ),
             expected_page_count=1,
         )
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_verifier_checks_displayed_coordinates_on_rotated_pdf(
+    rotation: int,
+) -> None:
+    """Verify both text removal and the visible black redaction box."""
+    source = pymupdf.open()
+    page = source.new_page(width=320, height=220)
+    page.insert_text((38, 60), "ROTATION SECRET 6382", fontsize=11)
+    page.insert_text((38, 175), "PUBLIC CONTENT REMAINS", fontsize=11)
+    page.set_rotation(rotation)
+    target = page.search_for("ROTATION SECRET 6382")[0]
+    displayed = target * page.rotation_matrix
+    frame = page.rect
+    bbox = NormalizedBoundingBox(
+        x0=(displayed.x0 - frame.x0) / frame.width,
+        y0=(displayed.y0 - frame.y0) / frame.height,
+        x1=(displayed.x1 - frame.x0) / frame.width,
+        y1=(displayed.y1 - frame.y0) / frame.height,
+    )
+    content = source.tobytes()
+    source.close()
+
+    sanitized = PermanentRedactionEngine().redact(
+        content=content,
+        media_type="application/pdf",
+        regions=[RedactionRegion(page_number=1, bbox=bbox)],
+    )
+    check = SanitizedDocumentVerifier().verify(
+        content=sanitized.content,
+        media_type=sanitized.media_type,
+        regions=[VerificationRegion(page_number=1, bbox=bbox)],
+        expected_sha256_hex=sha256(sanitized.content).hexdigest(),
+        expected_byte_size=len(sanitized.content),
+        expected_page_count=1,
+    )
+    assert check.region_count == 1
