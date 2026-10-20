@@ -19,6 +19,10 @@ from mask_vault.models.artifact import ArtifactKind, DocumentArtifact
 from mask_vault.models.base import utc_now
 from mask_vault.models.job import ProcessingJob
 from mask_vault.models.vision import DetectedVisualRegion, VisualDetectionRun
+from mask_vault.modules.document_intelligence.extraction.types import (
+    ExtractedTextSpan,
+    ExtractionManifest,
+)
 from mask_vault.modules.document_intelligence.layout.page_images import (
     DocumentPageImageProvider,
 )
@@ -33,6 +37,7 @@ from mask_vault.modules.document_intelligence.vision.qr_fallback import (
 )
 from mask_vault.modules.document_intelligence.vision.signature_detector import (
     SignatureDetector,
+    exclude_recognized_printed_text,
 )
 from mask_vault.modules.document_intelligence.vision.types import (
     VisualDetectionCandidate,
@@ -110,6 +115,7 @@ class VisualSensitiveContentDetectionService:
                 page_numbers=page_numbers,
             )
 
+            text_by_page = await self._load_recognized_text(document.id)
             detections: list[VisualDetectionCandidate] = []
 
             for page_number, image in sorted(page_images.items()):
@@ -148,10 +154,15 @@ class VisualSensitiveContentDetectionService:
                     )
                 )
 
+                signature_candidates = self._signature_detector.detect(
+                    rgb_array,
+                    page_number=page_number,
+                )
                 detections.extend(
-                    self._signature_detector.detect(
+                    exclude_recognized_printed_text(
                         rgb_array,
-                        page_number=page_number,
+                        signature_candidates,
+                        text_by_page.get(page_number, []),
                     )
                 )
 
@@ -270,6 +281,29 @@ class VisualSensitiveContentDetectionService:
 
         finally:
             self._page_image_provider.close_pages(page_images)
+
+    async def _load_recognized_text(
+        self,
+        document_id: UUID,
+    ) -> dict[int, list[ExtractedTextSpan]]:
+        """Read protected OCR-enriched geometry for signature false-positive filtering.
+
+        No additional OCR inference occurs here. Missing legacy extraction
+        artifacts retain the existing detector behavior.
+        """
+        result = await self._session.execute(
+            select(DocumentArtifact).where(
+                DocumentArtifact.document_id == document_id,
+                DocumentArtifact.kind == ArtifactKind.EXTRACTION_MANIFEST,
+            )
+        )
+        artifact = result.scalar_one_or_none()
+        if artifact is None:
+            return {}
+
+        payload = await self._storage.read(artifact.storage_key)
+        manifest = ExtractionManifest.model_validate_json(payload)
+        return {page.page_number: page.text_spans for page in manifest.pages}
 
     async def get_latest_run(
         self,

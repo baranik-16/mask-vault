@@ -1,4 +1,4 @@
-﻿"""Local signature-region detection using conservative stroke analysis."""
+"""Local signature-region detection using conservative stroke analysis."""
 
 from __future__ import annotations
 
@@ -6,7 +6,9 @@ import cv2
 import numpy as np
 
 from mask_vault.modules.document_intelligence.extraction.types import (
+    ExtractedTextSpan,
     NormalizedBoundingBox,
+    TextGranularity,
 )
 from mask_vault.modules.document_intelligence.vision.types import (
     VisualDetectionCandidate,
@@ -298,3 +300,68 @@ class SignatureDetector:
             x1=x1 / image_width,
             y1=y1 / image_height,
         )
+
+def exclude_recognized_printed_text(
+    image: np.ndarray,
+    candidates: list[VisualDetectionCandidate],
+    text_spans: list[ExtractedTextSpan],
+) -> list[VisualDetectionCandidate]:
+    """Reject signature candidates whose ink is explained by reliable OCR words.
+
+    OpenCV stroke grouping alone can mistake printed headings and field labels
+    for handwriting. Suppress only when OCR word rectangles cover at least 80%
+    of the candidate's foreground ink. Otherwise preserve the candidate for
+    normal human review and purpose-aware policy handling.
+    """
+    words = [
+        span
+        for span in text_spans
+        if span.granularity is TextGranularity.WORD
+        and span.confidence >= 0.85
+        and any(character.isalnum() for character in span.text)
+    ]
+    if not words or not candidates or image.size == 0:
+        return candidates
+
+    height, width = image.shape[:2]
+    if height <= 0 or width <= 0:
+        return candidates
+
+    grayscale = SignatureDetector._to_grayscale(image)
+    foreground = cv2.threshold(
+        grayscale, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU
+    )[1]
+    retained: list[VisualDetectionCandidate] = []
+
+    for candidate in candidates:
+        if candidate.region_type is not VisualRegionType.SIGNATURE:
+            retained.append(candidate)
+            continue
+
+        box = candidate.bbox
+        left = max(0, min(width, int(box.x0 * width)))
+        top = max(0, min(height, int(box.y0 * height)))
+        right = max(left, min(width, int(np.ceil(box.x1 * width))))
+        bottom = max(top, min(height, int(np.ceil(box.y1 * height))))
+
+        ink = foreground[top:bottom, left:right] > 0
+        ink_pixels = int(np.count_nonzero(ink))
+        if ink_pixels == 0:
+            retained.append(candidate)
+            continue
+
+        recognized_mask = np.zeros(ink.shape, dtype=np.uint8)
+        for word in words:
+            word_box = word.bbox
+            x0 = max(left, min(right, int(word_box.x0 * width)))
+            y0 = max(top, min(bottom, int(word_box.y0 * height)))
+            x1 = max(x0, min(right, int(np.ceil(word_box.x1 * width))))
+            y1 = max(y0, min(bottom, int(np.ceil(word_box.y1 * height))))
+            if x1 > x0 and y1 > y0:
+                recognized_mask[y0 - top : y1 - top, x0 - left : x1 - left] = 1
+
+        explained_ink = int(np.count_nonzero(ink & (recognized_mask > 0)))
+        if explained_ink / ink_pixels < 0.80:
+            retained.append(candidate)
+
+    return retained

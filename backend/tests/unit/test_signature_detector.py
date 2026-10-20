@@ -1,14 +1,22 @@
-﻿"""Tests for local signature-region detection."""
+"""Tests for local signature-region detection."""
 
 from __future__ import annotations
 
 import cv2
 import numpy as np
 
+from mask_vault.modules.document_intelligence.extraction.types import (
+    ExtractedTextSpan,
+    NormalizedBoundingBox,
+    TextGranularity,
+    TextSource,
+)
 from mask_vault.modules.document_intelligence.vision.signature_detector import (
     SignatureDetector,
+    exclude_recognized_printed_text,
 )
 from mask_vault.modules.document_intelligence.vision.types import (
+    VisualDetectionCandidate,
     VisualDetectorSource,
     VisualRegionType,
 )
@@ -150,3 +158,96 @@ def test_detect_returns_empty_for_empty_image() -> None:
         image,
         page_number=1,
     ) == []
+
+
+def _recognized_word(
+    text: str,
+    *,
+    x0: float,
+    y0: float,
+    x1: float,
+    y1: float,
+    confidence: float = 0.99,
+    granularity: TextGranularity = TextGranularity.WORD,
+) -> ExtractedTextSpan:
+    return ExtractedTextSpan(
+        text=text,
+        bbox=NormalizedBoundingBox(x0=x0, y0=y0, x1=x1, y1=y1),
+        confidence=confidence,
+        source=TextSource.OCR,
+        granularity=granularity,
+    )
+
+
+def _signature_candidate(
+    *, x0: float, y0: float, x1: float, y1: float
+) -> VisualDetectionCandidate:
+    return VisualDetectionCandidate(
+        region_type=VisualRegionType.SIGNATURE,
+        page_number=1,
+        bbox=NormalizedBoundingBox(x0=x0, y0=y0, x1=x1, y1=y1),
+        confidence=0.75,
+        source=VisualDetectorSource.OPENCV_SIGNATURE,
+    )
+
+
+def test_excludes_printed_payment_label_mistaken_for_signature() -> None:
+    image = np.full((400, 1000, 3), 255, dtype=np.uint8)
+    cv2.putText(
+        image, "Reference:", (200, 150), cv2.FONT_HERSHEY_SIMPLEX,
+        1.2, (0, 0, 0), 3, cv2.LINE_AA,
+    )
+    candidate = _signature_candidate(x0=0.195, y0=0.29, x1=0.45, y1=0.405)
+    word = _recognized_word(
+        "Reference:", x0=0.2, y0=0.28, x1=0.43, y1=0.41
+    )
+    assert exclude_recognized_printed_text(image, [candidate], [word]) == []
+
+
+def test_preserves_actual_signature_beside_printed_label() -> None:
+    image = np.full((400, 1000, 3), 255, dtype=np.uint8)
+    cv2.putText(
+        image, "Signed:", (100, 180), cv2.FONT_HERSHEY_SIMPLEX,
+        0.8, (0, 0, 0), 2, cv2.LINE_AA,
+    )
+    points = np.array(
+        [[380, 178], [415, 140], [460, 185], [500, 145], [550, 175]],
+        dtype=np.int32,
+    )
+    cv2.polylines(image, [points], False, (0, 0, 0), thickness=4)
+    candidate = _signature_candidate(x0=0.36, y0=0.32, x1=0.57, y1=0.5)
+    word = _recognized_word("Signed:", x0=0.1, y0=0.37, x1=0.23, y1=0.46)
+    assert exclude_recognized_printed_text(image, [candidate], [word]) == [candidate]
+
+
+def test_does_not_trust_low_confidence_or_line_level_ocr() -> None:
+    image = np.full((400, 1000, 3), 255, dtype=np.uint8)
+    cv2.putText(
+        image, "Reference:", (200, 150), cv2.FONT_HERSHEY_SIMPLEX,
+        1.2, (0, 0, 0), 3, cv2.LINE_AA,
+    )
+    candidate = _signature_candidate(x0=0.195, y0=0.29, x1=0.45, y1=0.405)
+    low_conf = _recognized_word(
+        "Reference:", x0=0.2, y0=0.28, x1=0.43, y1=0.41,
+        confidence=0.54,
+    )
+    coarse_line = _recognized_word(
+        "Reference:", x0=0.2, y0=0.28, x1=0.43, y1=0.41,
+        granularity=TextGranularity.LINE,
+    )
+    assert exclude_recognized_printed_text(image, [candidate], [low_conf]) == [candidate]
+    assert exclude_recognized_printed_text(image, [candidate], [coarse_line]) == [
+        candidate
+    ]
+
+
+def test_does_not_suppress_signature_with_small_text_overlap() -> None:
+    image = np.full((400, 1000, 3), 255, dtype=np.uint8)
+    points = np.array(
+        [[320, 180], [360, 140], [400, 185], [445, 135], [500, 175]],
+        dtype=np.int32,
+    )
+    cv2.polylines(image, [points], False, (0, 0, 0), thickness=4)
+    candidate = _signature_candidate(x0=0.30, y0=0.30, x1=0.53, y1=0.50)
+    word = _recognized_word("Date", x0=0.31, y0=0.36, x1=0.35, y1=0.46)
+    assert exclude_recognized_printed_text(image, [candidate], [word]) == [candidate]

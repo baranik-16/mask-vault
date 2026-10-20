@@ -44,6 +44,8 @@ from mask_vault.modules.redaction.types import RedactionRegion
 
 logger = getLogger(__name__)
 
+_IMAGE_MEDIA_TYPES = frozenset({"image/png", "image/jpeg", "image/jpg"})
+
 
 class PermanentRedactionService:
     """Create one encrypted permanently sanitized document artifact."""
@@ -220,9 +222,10 @@ class PermanentRedactionService:
                     region
                 )
 
-            source_bytes = await self._storage.read(
-                document.storage_key
-            )
+            if document.media_type.strip().lower() in _IMAGE_MEDIA_TYPES:
+                source_bytes = await self._load_normalized_image_page(document_id)
+            else:
+                source_bytes = await self._storage.read(document.storage_key)
 
             sanitized = self._engine.redact(
                 content=source_bytes,
@@ -382,6 +385,47 @@ class PermanentRedactionService:
                 ),
                 status_code=500,
             ) from exc
+
+    async def _load_normalized_image_page(self, document_id: UUID) -> bytes:
+        """Use the page raster that OCR/visual analysis actually inspected.
+
+        ImagePageNormalizer applies EXIF orientation and may deskew the page.
+        Redacting the originally uploaded pixels with coordinates from that
+        normalized render can cover the wrong region or leave PII visible.
+        The persisted PAGE_RENDER is our coordinate-system source of truth.
+        """
+        result = await self._session.execute(
+            select(DocumentArtifact).where(
+                DocumentArtifact.document_id == document_id,
+                DocumentArtifact.kind == ArtifactKind.PAGE_RENDER,
+                DocumentArtifact.page_number == 1,
+            )
+        )
+        render = result.scalar_one_or_none()
+        if render is None or render.storage_key is None:
+            raise AppError(
+                code="normalized_image_missing",
+                message="The normalized image required for redaction is unavailable.",
+                status_code=409,
+            )
+        if render.media_type != "image/png":
+            raise AppError(
+                code="normalized_image_invalid",
+                message="The normalized image has an unsupported media type.",
+                status_code=409,
+            )
+
+        content = await self._storage.read(render.storage_key)
+        if (
+            len(content) != render.byte_size
+            or sha256(content).hexdigest() != render.sha256_hex
+        ):
+            raise AppError(
+                code="normalized_image_integrity_failed",
+                message="The normalized image failed its integrity check.",
+                status_code=409,
+            )
+        return content
 
     async def _resolve_region(
         self,

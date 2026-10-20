@@ -816,3 +816,185 @@ async def test_redaction_service_rejects_unresolvable_subject(
         )
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_image_redaction_uses_persisted_normalized_page_render(
+    tmp_path: Path,
+) -> None:
+    """Image OCR boxes must redact the exact raster analyzed upstream."""
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw
+
+    engine, session_factory = await _database(tmp_path)
+    storage = LocalEncryptedStorage(tmp_path / "storage", os.urandom(32))
+
+    # Deliberately different original/normalized canvases expose source mismatch.
+    original = Image.new("RGB", (120, 80), (255, 200, 200))
+    original_buffer = BytesIO()
+    original.save(original_buffer, format="PNG")
+    original.close()
+
+    normalized = Image.new("RGB", (120, 80), "white")
+    draw = ImageDraw.Draw(normalized)
+    draw.rectangle((75, 20, 110, 30), fill=(80, 80, 80))
+    draw.rectangle((75, 44, 110, 50), fill=(80, 80, 80))
+    draw.rectangle((15, 65, 50, 70), fill=(80, 80, 80))
+    normalized_buffer = BytesIO()
+    normalized.save(normalized_buffer, format="PNG")
+    normalized.close()
+    normalized_bytes = normalized_buffer.getvalue()
+
+    boxes = {
+        "ENTITY SECRET": NormalizedBoundingBox(
+            x0=0.60, y0=0.20, x1=0.95, y1=0.42,
+        ),
+        "VISUAL SECRET": NormalizedBoundingBox(
+            x0=0.60, y0=0.52, x1=0.95, y1=0.70,
+        ),
+        "VISIBLE PUBLIC": NormalizedBoundingBox(
+            x0=0.10, y0=0.78, x1=0.45, y1=0.91,
+        ),
+    }
+
+    try:
+        async with session_factory() as session:
+            document, job = await _base_document(
+                session=session,
+                storage=storage,
+                source_bytes=original_buffer.getvalue(),
+            )
+            document.media_type = "image/png"
+            document.file_extension = ".png"
+            render_key = await storage.put(normalized_bytes)
+            session.add(
+                DocumentArtifact(
+                    id=uuid4(),
+                    document_id=document.id,
+                    kind=ArtifactKind.PAGE_RENDER,
+                    storage_key=render_key,
+                    media_type="image/png",
+                    byte_size=len(normalized_bytes),
+                    sha256_hex=sha256(normalized_bytes).hexdigest(),
+                    page_number=1,
+                )
+            )
+            await session.commit()
+            await _reviewed_document(
+                session=session, document=document, boxes=boxes,
+            )
+            service = PermanentRedactionService(
+                session=session,
+                storage=storage,
+                engine=PermanentRedactionEngine(),
+            )
+            artifact = await service.process_job(job.id)
+            content = await storage.read(artifact.storage_key)
+            with Image.open(BytesIO(content)) as result:
+                rgb = result.convert("RGB")
+                # The public background must be the normalized white, not pink.
+                assert rgb.getpixel((2, 2)) == (255, 255, 255)
+                # Both approved regions are black at their analyzed coordinates.
+                assert rgb.getpixel((90, 25)) == (0, 0, 0)
+                assert rgb.getpixel((90, 47)) == (0, 0, 0)
+                # Public content outside the approved regions survives.
+                assert rgb.getpixel((25, 67)) == (80, 80, 80)
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_image_redaction_fails_closed_without_normalized_page_render(
+    tmp_path: Path,
+) -> None:
+    """Never fall back to original image when OCR coordinates were normalized."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    engine, session_factory = await _database(tmp_path)
+    storage = LocalEncryptedStorage(tmp_path / "storage", os.urandom(32))
+    source = Image.new("RGB", (120, 80), "white")
+    buffer = BytesIO()
+    source.save(buffer, format="PNG")
+    source.close()
+    boxes = {
+        key: NormalizedBoundingBox(x0=0.6, y0=0.2, x1=0.8, y1=0.3)
+        for key in ("ENTITY SECRET", "VISUAL SECRET", "VISIBLE PUBLIC")
+    }
+
+    try:
+        async with session_factory() as session:
+            document, job = await _base_document(
+                session=session, storage=storage, source_bytes=buffer.getvalue(),
+            )
+            document.media_type = "image/png"
+            document.file_extension = ".png"
+            await session.commit()
+            await _reviewed_document(
+                session=session, document=document, boxes=boxes,
+            )
+            service = PermanentRedactionService(
+                session=session, storage=storage, engine=PermanentRedactionEngine(),
+            )
+            with pytest.raises(AppError) as error:
+                await service.process_job(job.id)
+            assert error.value.code == "normalized_image_missing"
+    finally:
+        await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_image_redaction_rejects_tampered_normalized_render_metadata(
+    tmp_path: Path,
+) -> None:
+    """Ensure the persisted render cannot silently diverge from OCR source."""
+    from io import BytesIO
+
+    from PIL import Image
+
+    engine, session_factory = await _database(tmp_path)
+    storage = LocalEncryptedStorage(tmp_path / "storage", os.urandom(32))
+    image = Image.new("RGB", (120, 80), "white")
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    image.close()
+    content = buffer.getvalue()
+    boxes = {
+        key: NormalizedBoundingBox(x0=0.6, y0=0.2, x1=0.8, y1=0.3)
+        for key in ("ENTITY SECRET", "VISUAL SECRET", "VISIBLE PUBLIC")
+    }
+
+    try:
+        async with session_factory() as session:
+            document, job = await _base_document(
+                session=session, storage=storage, source_bytes=content,
+            )
+            document.media_type = "image/png"
+            document.file_extension = ".png"
+            render_key = await storage.put(content)
+            session.add(
+                DocumentArtifact(
+                    id=uuid4(),
+                    document_id=document.id,
+                    kind=ArtifactKind.PAGE_RENDER,
+                    storage_key=render_key,
+                    media_type="image/png",
+                    byte_size=len(content),
+                    sha256_hex="0" * 64,
+                    page_number=1,
+                )
+            )
+            await session.commit()
+            await _reviewed_document(
+                session=session, document=document, boxes=boxes,
+            )
+            service = PermanentRedactionService(
+                session=session, storage=storage, engine=PermanentRedactionEngine(),
+            )
+            with pytest.raises(AppError) as error:
+                await service.process_job(job.id)
+            assert error.value.code == "normalized_image_integrity_failed"
+    finally:
+        await engine.dispose()
