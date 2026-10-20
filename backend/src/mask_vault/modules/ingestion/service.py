@@ -1,3 +1,4 @@
+
 """Document-ingestion application service."""
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from mask_vault.models.artifact import DocumentArtifact
 from mask_vault.models.base import utc_now
 from mask_vault.models.document import Document
 from mask_vault.models.job import ProcessingJob
+from mask_vault.models.user import LEGACY_ADMIN_ID
 from mask_vault.modules.ingestion.storage import DocumentStorage
 from mask_vault.modules.ingestion.types import (
     DocumentStatus,
@@ -51,6 +53,7 @@ class DocumentIngestionService:
         upload: UploadFile,
         document_type: DocumentType,
         sharing_purpose: SharingPurpose,
+        owner_id: UUID = LEGACY_ADMIN_ID,
     ) -> tuple[Document, ProcessingJob]:
         """Validate and encrypt a document, then atomically create its lifecycle records."""
 
@@ -62,6 +65,7 @@ class DocumentIngestionService:
 
         document = Document(
             id=document_id,
+            owner_id=owner_id,
             document_type=document_type,
             sharing_purpose=sharing_purpose,
             status=DocumentStatus.QUEUED,

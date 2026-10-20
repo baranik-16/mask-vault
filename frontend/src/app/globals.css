@@ -1,3 +1,4 @@
+
 :root {
   --background: #f5f7fb;
   --surface: #ffffff;
@@ -1486,4 +1487,26 @@ h3 {
   .appBrand div span {
     display: none;
   }
+}
+
+
+/* Private workspace account registration */
+.authSwitchButton {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  padding: 10px 12px;
+  cursor: pointer;
+  font-weight: 750;
+  text-align: center;
+}
+.authSwitchButton:hover { text-decoration: underline; }
+.authSwitchButton:disabled { cursor: not-allowed; opacity: 0.5; }
+.formSuccess {
+  padding: 12px 14px;
+  border: 1px solid #a6f4c5;
+  border-radius: 12px;
+  background: #ecfdf3;
+  color: #05603a;
+  font-size: 0.9rem;
 }

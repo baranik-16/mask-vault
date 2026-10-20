@@ -160,6 +160,14 @@ async def test_sanitized_download_returns_only_verified_output(
         get_document_storage
     ] = lambda: storage
 
+    # Authenticate this legacy endpoint test as the document owner.
+    from mask_vault.core.identity import require_identity
+    from mask_vault.models.user import LEGACY_ADMIN_ID
+
+    app.dependency_overrides[
+        require_identity
+    ] = lambda: LEGACY_ADMIN_ID
+
     try:
         transport = ASGITransport(
             app=app

@@ -1,3 +1,4 @@
+
 """Typed application configuration loaded from environment variables."""
 
 from base64 import b64decode
@@ -52,6 +53,9 @@ class Settings(BaseSettings):
     # Static API credential used to protect sensitive document operations.
     # Loaded only from configuration/environment and redacted by SecretStr.
     api_bearer_token: SecretStr | None = None
+
+    # Separate secret shared by the Next.js BFF and the backend for signed user identities.
+    identity_signing_secret: SecretStr | None = None
 
     max_upload_bytes: int = Field(
         default=25 * 1024 * 1024,

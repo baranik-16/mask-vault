@@ -1,3 +1,4 @@
+
 """Document persistence model."""
 
 from datetime import datetime
@@ -5,12 +6,13 @@ from enum import Enum
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import BigInteger, DateTime, Integer, String
+from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from mask_vault.models.base import Base, TimestampMixin
 from mask_vault.models.detection import EntityDetectionRun
+from mask_vault.models.user import LEGACY_ADMIN_ID
 from mask_vault.modules.ingestion.types import DocumentStatus, DocumentType, SharingPurpose
 
 if TYPE_CHECKING:
@@ -32,6 +34,12 @@ class Document(TimestampMixin, Base):
     __tablename__ = "documents"
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    owner_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=False,
+        default=lambda: LEGACY_ADMIN_ID,
+        index=True,
+    )
     document_type: Mapped[DocumentType] = mapped_column(
         SAEnum(
             DocumentType,

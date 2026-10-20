@@ -1,3 +1,4 @@
+
 """Secure document-ingestion endpoints."""
 
 from io import BytesIO
@@ -19,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mask_vault.core.config import get_settings
+from mask_vault.core.identity import require_identity
 from mask_vault.infrastructure.database import get_database_session
 from mask_vault.models.document import Document
 from mask_vault.models.job import ProcessingJob
@@ -116,6 +118,7 @@ async def upload_document(
     document_type: Annotated[DocumentType, Form()],
     sharing_purpose: Annotated[SharingPurpose, Form()],
     background_tasks: BackgroundTasks,
+    owner_id: Annotated[UUID, Depends(require_identity)],
     session: Annotated[
         AsyncSession,
         Depends(get_database_session),
@@ -142,6 +145,7 @@ async def upload_document(
         upload=file,
         document_type=document_type,
         sharing_purpose=sharing_purpose,
+        owner_id=owner_id,
     )
 
     background_tasks.add_task(

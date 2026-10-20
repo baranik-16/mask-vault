@@ -1,3 +1,4 @@
+
 import type { NextRequest } from "next/server";
 
 import {
@@ -6,7 +7,8 @@ import {
 } from "@/lib/config";
 
 import {
-  hasValidSession,
+  getCurrentUserId,
+  createBackendIdentityAssertion,
 } from "@/lib/auth";
 
 type RouteContext = {
@@ -50,6 +52,7 @@ function buildBackendUrl(
 
 function buildRequestHeaders(
   request: NextRequest,
+  userId: string,
 ): Headers {
   const headers = new Headers();
 
@@ -111,6 +114,7 @@ function buildRequestHeaders(
     );
   }
 
+  headers.set("X-Mask-Vault-Identity", createBackendIdentityAssertion(userId));
   return headers;
 }
 
@@ -154,7 +158,8 @@ async function proxyRequest(
   request: NextRequest,
   context: RouteContext,
 ): Promise<Response> {
-  if (!(await hasValidSession())) {
+  const userId = await getCurrentUserId();
+  if (!userId) {
     return Response.json(
       {
         detail: "Authentication required.",
@@ -205,6 +210,7 @@ async function proxyRequest(
           headers:
             buildRequestHeaders(
               request,
+              userId,
             ),
           body,
           cache: "no-store",
