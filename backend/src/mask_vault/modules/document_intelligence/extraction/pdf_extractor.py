@@ -72,6 +72,7 @@ class PdfCoordinateExtractor:
                         content_kind=content_kind,
                         image_coverage_ratio=image_ratio,
                         text_spans=spans,
+                        text_spans_in_reading_order=True,
                         render_required=render_required,
                     )
                 )
@@ -101,19 +102,27 @@ class PdfCoordinateExtractor:
         height: float,
     ) -> list[ExtractedTextSpan]:
         output: list[ExtractedTextSpan] = []
+        display_frame = page.rect
         for item in page.get_text("words", sort=True):
             x0, y0, x1, y1, raw_text = item[:5]
             text = str(raw_text).strip()
             if not text:
                 continue
+            # PyMuPDF returns native word boxes in unrotated page space.
+            # Normalize their transformed display-space boxes so they align
+            # with page renders, annotations, and the redaction engine.
+            native_box = pymupdf.Rect(float(x0), float(y0), float(x1), float(y1))
+            displayed_box = pymupdf.Rect(native_box * page.rotation_matrix)
+            if displayed_box.is_empty or displayed_box.is_infinite:
+                continue
             output.append(
                 ExtractedTextSpan(
                     text=text,
                     bbox=NormalizedBoundingBox(
-                        x0=_clamp(float(x0) / width),
-                        y0=_clamp(float(y0) / height),
-                        x1=_clamp(float(x1) / width),
-                        y1=_clamp(float(y1) / height),
+                        x0=_clamp((displayed_box.x0 - display_frame.x0) / width),
+                        y0=_clamp((displayed_box.y0 - display_frame.y0) / height),
+                        x1=_clamp((displayed_box.x1 - display_frame.x0) / width),
+                        y1=_clamp((displayed_box.y1 - display_frame.y0) / height),
                     ),
                     confidence=1.0,
                     source=TextSource.NATIVE_PDF,

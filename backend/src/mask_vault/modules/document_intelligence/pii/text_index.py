@@ -8,6 +8,8 @@ from mask_vault.modules.document_intelligence.extraction.types import (
     ExtractedTextSpan,
     NormalizedBoundingBox,
     PageExtraction,
+    TextGranularity,
+    TextSource,
 )
 
 
@@ -32,15 +34,26 @@ class PageTextIndex:
     def from_page(cls, page: PageExtraction) -> PageTextIndex:
         """Create stable reading-order text while retaining spatial provenance."""
 
-        ordered = sorted(
-            (span for span in page.text_spans if span.text.strip()),
-            key=lambda span: (
-                round(span.bbox.y0, 4),
-                round(span.bbox.x0, 4),
-                round(span.bbox.y1, 4),
-                round(span.bbox.x1, 4),
-            ),
-        )
+        present = [span for span in page.text_spans if span.text.strip()]
+        if page.text_spans_in_reading_order and present and all(
+            span.source is TextSource.NATIVE_PDF
+            and span.granularity is TextGranularity.WORD
+            for span in present
+        ):
+            # PdfCoordinateExtractor supplies these words in original page
+            # reading order. Display-space sorting would scramble their
+            # sequence on PDF pages rotated 90, 180, or 270 degrees.
+            ordered = present
+        else:
+            ordered = sorted(
+                present,
+                key=lambda span: (
+                    round(span.bbox.y0, 4),
+                    round(span.bbox.x0, 4),
+                    round(span.bbox.y1, 4),
+                    round(span.bbox.x1, 4),
+                ),
+            )
 
         pieces: list[str] = []
         indexed: list[IndexedTextSpan] = []

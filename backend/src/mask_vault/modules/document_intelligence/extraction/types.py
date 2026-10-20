@@ -58,6 +58,9 @@ class PageExtraction(BaseModel):
     content_kind: PageContentKind
     image_coverage_ratio: float = Field(ge=0.0, le=1.0)
     text_spans: list[ExtractedTextSpan] = Field(default_factory=list)
+    # True only when extraction explicitly provides a trustworthy reading order.
+    # Legacy manifests and caller-created pages default to spatial sorting.
+    text_spans_in_reading_order: bool = False
     render_required: bool
 
     @model_validator(mode="before")
