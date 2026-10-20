@@ -36,6 +36,7 @@ class PatternRule:
     validator: Validator | None = None
     required_context: re.Pattern[str] | None = None
     context_window: int = 64
+    value_group: str | int = 0
 
 
 class StructuredPatternDetector:
@@ -182,6 +183,25 @@ class StructuredPatternDetector:
                 ),
                 confidence=0.91,
             ),
+            # Treat variable reference formats as sensitive only when a field
+            # label explicitly identifies them. The named group excludes the
+            # label itself from candidate text and character offsets.
+            PatternRule(
+                entity_type=EntityType.PAYMENT_REFERENCE,
+                pattern=re.compile(
+                    r"\b(?:payment\s+ref(?:erence)?\.?|"
+                    r"transaction\s+ref(?:erence)?\.?|"
+                    r"(?:txn|upi)\s+(?:ref(?:erence)?\.?|id)|"
+                    r"utr(?:\s*(?:no\.?|number))?|"
+                    r"rrn(?:\s*(?:no\.?|number))?)"
+                    r"\s*[:#=]\s*"
+                    r"(?P<value>[A-Z0-9][A-Z0-9_./-]{4,63})\b",
+                    re.IGNORECASE,
+                ),
+                confidence=0.94,
+                validator=_valid_labeled_payment_reference,
+                value_group="value",
+            ),
         )
 
     def detect(self, page: PageTextIndex) -> list[DetectionCandidate]:
@@ -191,7 +211,7 @@ class StructuredPatternDetector:
             valid_matches = []
 
             for match in rule.pattern.finditer(page.text):
-                value = match.group(0)
+                value = match.group(rule.value_group)
 
                 if rule.validator is not None and not rule.validator(value):
                     continue
@@ -204,19 +224,19 @@ class StructuredPatternDetector:
                 for match in valid_matches:
                     if _has_required_context(
                         text=page.text,
-                        start=match.start(),
-                        end=match.end(),
+                        start=match.start(rule.value_group),
+                        end=match.end(rule.value_group),
                         rule=rule,
                     ):
-                        anchored_values.add(_normalize_repeated_identifier(match.group(0)))
+                        anchored_values.add(_normalize_repeated_identifier(match.group(rule.value_group)))
 
             for match in valid_matches:
-                value = match.group(0)
+                value = match.group(rule.value_group)
 
                 if rule.required_context is not None and not _has_required_context(
                     text=page.text,
-                    start=match.start(),
-                    end=match.end(),
+                    start=match.start(rule.value_group),
+                    end=match.end(rule.value_group),
                     rule=rule,
                 ):
                     repeated_value = _normalize_repeated_identifier(value)
@@ -230,8 +250,8 @@ class StructuredPatternDetector:
                         continue
 
                 bbox = page.bbox_for_range(
-                    match.start(),
-                    match.end(),
+                    match.start(rule.value_group),
+                    match.end(rule.value_group),
                 )
 
                 if bbox is None:
@@ -242,8 +262,8 @@ class StructuredPatternDetector:
                         entity_type=rule.entity_type,
                         page_number=page.page_number,
                         text=value,
-                        start=match.start(),
-                        end=match.end(),
+                        start=match.start(rule.value_group),
+                        end=match.end(rule.value_group),
                         bbox=bbox,
                         confidence=rule.confidence,
                         sources=[DetectorSource.STRUCTURED_PATTERN],
@@ -418,6 +438,16 @@ def _normalize_repeated_identifier(
         "",
         value.upper(),
     )
+
+
+def _valid_labeled_payment_reference(value: str) -> bool:
+    """Reject likely headings and dates even when near a reference label."""
+
+    if len(value) < 6 or re.search(r"\d", value) is None:
+        return False
+
+    # A date on the next field must not be mistaken for a payment reference.
+    return re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{2,4}", value) is None
 
 
 def _valid_account_candidate(value: str) -> bool:
